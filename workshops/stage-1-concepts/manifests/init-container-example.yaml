@@ -1,0 +1,218 @@
+# EXAMPLE: Init Containers
+# Setup containers that run before app containers
+# Must complete successfully before app containers start
+#
+# NOTE: Several Pods below reference infrastructure that isn't defined in this
+# file (database-service, config-server.example.com, a github.com/myorg repo,
+# postgres-service, redis-service). That's intentional — the point is to show
+# init container syntax and sequencing. Applying these as-is, the app
+# containers will use real images (so no ErrImagePull), but the Pods will sit
+# in "Init:0/1" or restart while an init container waits on/fails against
+# something that was never created. Try `kubectl describe pod <name>` and
+# `kubectl logs <name> -c <init-container-name>` to see exactly why.
+
+---
+# Simple init container - wait for dependency
+apiVersion: v1
+kind: Pod
+metadata:
+  name: myapp-pod
+spec:
+  # Init containers run in order before app containers
+  initContainers:
+  # First init container: wait for service to be available
+  - name: wait-for-service
+    image: busybox:1.35
+    command: ['sh', '-c', 'until nslookup database-service; do echo waiting for database; sleep 2; done']
+
+  # App container starts only after init containers succeed
+  containers:
+  - name: myapp
+    image: busybox:1.35
+    command: ["sleep", "3600"]
+    ports:
+    - containerPort: 8080
+
+---
+# Init container for data initialization
+apiVersion: v1
+kind: Pod
+metadata:
+  name: app-with-init
+spec:
+  initContainers:
+  # Download configuration from remote server
+  - name: init-config
+    image: curlimages/curl:latest
+    command:
+    - sh
+    - -c
+    - |
+      curl https://config-server.example.com/config.json > /config/app-config.json
+    volumeMounts:
+    - name: config
+      mountPath: /config
+
+  # Run database migrations
+  - name: db-migrate
+    image: busybox:1.35
+    command: ['/bin/sh', '-c', 'echo Running database migrations against $DATABASE_URL...; echo Migrations complete']
+    env:
+    - name: DATABASE_URL
+      valueFrom:
+        secretKeyRef:
+          name: db-secret
+          key: url
+
+  containers:
+  - name: app
+    image: busybox:1.35
+    command: ["sleep", "3600"]
+    volumeMounts:
+    - name: config
+      mountPath: /etc/config
+
+  volumes:
+  - name: config
+    emptyDir: {}
+
+---
+# Init container with volume sharing
+apiVersion: v1
+kind: Pod
+metadata:
+  name: app-with-shared-volume
+spec:
+  initContainers:
+  # Git clone shared volume setup
+  - name: git-sync
+    image: alpine/git:latest
+    command:
+    - git
+    - clone
+    - https://github.com/myorg/config.git
+    - /shared/config
+    volumeMounts:
+    - name: shared-data
+      mountPath: /shared
+
+  # Extract files
+  - name: untar
+    image: busybox:1.35
+    command: ['tar', '-xf', '/shared/data.tar.gz', '-C', '/shared']
+    volumeMounts:
+    - name: shared-data
+      mountPath: /shared
+
+  containers:
+  - name: app
+    image: busybox:1.35
+    command: ["sleep", "3600"]
+    volumeMounts:
+    - name: shared-data
+      mountPath: /data
+
+  volumes:
+  - name: shared-data
+    emptyDir: {}
+
+---
+# Complex init container sequence
+apiVersion: v1
+kind: Pod
+metadata:
+  name: complex-app
+spec:
+  initContainers:
+  # 1. Check configuration
+  - name: validate-config
+    image: ubuntu:22.04
+    command: ['/bin/bash', '-c', 'test -f /etc/config/app.conf || exit 1']
+    volumeMounts:
+    - name: config
+      mountPath: /etc/config
+
+  # 2. Wait for dependencies
+  - name: wait-dependencies
+    image: busybox:1.35
+    command:
+    - sh
+    - -c
+    - |
+      until nslookup postgres-service; do echo waiting for postgres; sleep 2; done
+      until nslookup redis-service; do echo waiting for redis; sleep 2; done
+
+  # 3. Setup database
+  - name: db-setup
+    image: postgres:15
+    command: ['psql', '-h', 'postgres-service', '-U', 'admin', '-f', '/setup/init.sql']
+    env:
+    - name: PGPASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: db-secret
+          key: password
+    volumeMounts:
+    - name: db-scripts
+      mountPath: /setup
+
+  # 4. Warm up cache
+  - name: warmup-cache
+    image: redis:7
+    command: ['redis-cli', '-h', 'redis-service', 'SCRIPT', 'LOAD', 'return 1']
+
+  containers:
+  - name: app
+    image: busybox:1.35
+    command: ["sleep", "3600"]
+    ports:
+    - containerPort: 8080
+
+  volumes:
+  - name: config
+    configMap:
+      name: app-config
+  - name: db-scripts
+    configMap:
+      name: db-init-scripts
+
+---
+# Init container characteristics:
+#
+# 1. Run sequentially, one at a time
+# 2. Each must complete successfully (exit code 0)
+# 3. If any init container fails, kubelet restarts it according to the pod's restartPolicy
+# 4. Can mount same volumes as app containers
+# 5. Cannot use probes (livenessProbe, readinessProbe)
+# 6. Resources are counted toward pod limits
+
+---
+# Common init container use cases:
+#
+# 1. Wait for dependencies
+#    - Databases, message queues, config servers
+#
+# 2. Setup/initialization
+#    - Database migrations, schema creation
+#    - Seed data population
+#
+# 3. Configuration
+#    - Download configs from central server
+#    - Generate configs from environment
+#
+# 4. File preparation
+#    - Clone git repositories
+#    - Download artifacts
+#    - Extract archives
+#
+# 5. Validation
+#    - Check configuration files
+#    - Validate environment variables
+#    - Security checks
+
+---
+# kubectl commands for init containers:
+# kubectl get pods                      # See init container status
+# kubectl describe pod myapp-pod
+# kubectl logs myapp-pod -c wait-for-service   # Logs of specific init container
+# kubectl logs myapp-pod --previous             # Logs from last pod (if crashed)

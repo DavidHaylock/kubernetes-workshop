@@ -1,0 +1,197 @@
+# EXAMPLE: PersistentVolume and PersistentVolumeClaim
+# Data storage that survives pod restarts
+
+---
+# PersistentVolume - cluster-level storage resource
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-hostpath
+spec:
+  capacity:
+    storage: 10Gi
+
+  # Access modes
+  accessModes:
+  - ReadWriteOnce      # Single pod, read-write
+  # - ReadOnlyMany     # Multiple pods, read-only
+  # - ReadWriteMany    # Multiple pods, read-write (NFS, etc)
+
+  # Storage type: hostPath (node-local storage)
+  hostPath:
+    path: /data/my-app
+
+  # Storage class (for dynamic provisioning)
+  # storageClassName: fast-ssd
+
+---
+# PersistentVolume - NFS storage
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-nfs
+spec:
+  capacity:
+    storage: 50Gi
+
+  accessModes:
+  - ReadWriteMany  # Multiple pods, read-write
+
+  nfs:
+    server: nfs-server.example.com
+    path: "/exports/data"
+
+---
+# PersistentVolumeClaim - pod storage request
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: my-data-pvc
+spec:
+  # Match PersistentVolume with this access mode
+  accessModes:
+  - ReadWriteOnce
+
+  resources:
+    requests:
+      storage: 10Gi
+
+  # Optional: match specific PV by name
+  # volumeName: pv-hostpath
+
+---
+# Pod using PersistentVolumeClaim
+apiVersion: v1
+kind: Pod
+metadata:
+  name: database-pod
+spec:
+  containers:
+  - name: database
+    image: postgres:15
+    ports:
+    - containerPort: 5432
+
+    # Mount the PVC
+    volumeMounts:
+    - name: data
+      mountPath: /var/lib/postgresql/data
+
+  # Reference the PVC
+  volumes:
+  - name: data
+    persistentVolumeClaim:
+      claimName: my-data-pvc
+
+---
+# StatefulSet with automatic PVC creation
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres
+  replicas: 3
+  selector:
+    matchLabels:
+      app: postgres
+
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:15
+        ports:
+        - containerPort: 5432
+
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql/data
+
+  # Create PVC for each pod automatically
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 20Gi
+
+---
+# Pod with multiple volumes
+# NOTE: app-data-pvc and the app-config ConfigMap referenced below aren't
+# defined in this file — this fragment is illustrating the three volume
+# *types* together, not meant to be applied standalone. Create matching
+# PVC/ConfigMap resources first (see examples above and configmap-secret-example.yaml)
+# if you want this specific Pod to actually reach Running.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: multi-volume-app
+spec:
+  containers:
+  - name: app
+    image: nginx:alpine
+
+    volumeMounts:
+    - name: persistent-data
+      mountPath: /data
+    - name: cache
+      mountPath: /cache
+    - name: config
+      mountPath: /etc/config
+
+  volumes:
+  # Persistent storage
+  - name: persistent-data
+    persistentVolumeClaim:
+      claimName: app-data-pvc
+
+  # Temporary storage (cleared on pod restart)
+  - name: cache
+    emptyDir: {}
+
+  # Configuration from ConfigMap
+  - name: config
+    configMap:
+      name: app-config
+
+---
+# Volume types:
+#
+# emptyDir
+#   - Temporary storage, cleared when pod is deleted
+#   - Useful for caching, temp files
+#   - All containers in pod can share
+#
+# hostPath
+#   - Storage on the node filesystem
+#   - Data persists even after pod is deleted
+#   - Not recommended for production (pod affinity issues)
+#
+# persistentVolumeClaim
+#   - Request persistent storage via PVC/PV
+#   - Data persists after pod deletion
+#   - Can be shared (depending on access mode)
+#
+# configMap / secret
+#   - Project config/secrets as files
+#   - Read-only by default
+#
+# nfs
+#   - Network File System storage
+#   - Shared across multiple nodes
+#   - ReadWriteMany capable
+
+---
+# kubectl commands for storage:
+# kubectl get persistentvolumes        # List all PVs
+# kubectl get persistentvolumeclaims   # List all PVCs
+# kubectl describe pvc my-data-pvc
+# kubectl delete pvc my-data-pvc
+# kubectl get pvc -w                   # Watch PVC status

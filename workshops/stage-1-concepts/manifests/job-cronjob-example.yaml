@@ -1,0 +1,157 @@
+# EXAMPLE: Job and CronJob
+# Jobs run a task to completion, CronJobs run Jobs on a schedule
+
+---
+# Simple Job - runs once
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: data-cleanup
+spec:
+  # Run pod to completion
+  template:
+    spec:
+      containers:
+      - name: cleanup
+        image: python:3.9
+        command: ["python", "-c", "print('Cleaning up...'); import time; time.sleep(2); print('Done!')"]
+
+      # Don't restart pod if it fails
+      restartPolicy: Never
+
+  # Job completes after 1 successful run
+  completions: 1
+
+  # Allow 3 failed attempts
+  backoffLimit: 3
+
+---
+# Job with retries and parallelism
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: data-migration
+spec:
+  completions: 5        # Run 5 pods to completion
+  parallelism: 2        # Run max 2 pods in parallel
+  backoffLimit: 5       # Retry up to 5 times
+
+  template:
+    spec:
+      containers:
+      - name: migrate
+        image: busybox:1.35
+        command: ["sh", "-c", "echo Migrating from $SOURCE_DB to $TARGET_DB...; sleep 2; echo Migration complete"]
+        env:
+        - name: SOURCE_DB
+          value: "old-db.example.com"
+        - name: TARGET_DB
+          value: "new-db.example.com"
+
+      restartPolicy: OnFailure
+
+  # Clean up pods after job completes
+  ttlSecondsAfterFinished: 3600
+
+---
+# PVC used by the daily-backup CronJob below.
+# Binds via the cluster's default StorageClass (e.g. k3s's local-path-provisioner).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backup-storage
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+
+---
+# CronJob - run Job on schedule
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: daily-backup
+spec:
+  # Cron format: minute hour day-of-month month day-of-week
+  schedule: "0 2 * * *"  # 2 AM every day
+
+  # Keep last 3 successful and 1 failed job
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: backup
+            image: busybox:1.35
+            command: ["sh", "-c", "echo Backing up $DATABASE to $BACKUP_DIR...; date > $BACKUP_DIR/backup-$(date +%Y%m%d).txt; echo Backup complete"]
+            env:
+            - name: BACKUP_DIR
+              value: "/backups"
+            - name: DATABASE
+              value: "production"
+
+            volumeMounts:
+            - name: backups
+              mountPath: /backups
+
+          volumes:
+          - name: backups
+            persistentVolumeClaim:
+              claimName: backup-storage
+
+          restartPolicy: OnFailure
+
+---
+# CronJob - weekly report generation
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: weekly-report
+spec:
+  schedule: "0 9 * * 1"  # 9 AM every Monday
+
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: report
+            image: busybox:1.35
+            command:
+            - /bin/sh
+            - -c
+            - |
+              echo "Generating weekly report for team@example.com..."
+              echo "Report generated: weekly-$(date +%Y-%m-%d).pdf"
+
+          restartPolicy: OnFailure
+
+---
+# Cron schedule reference:
+# .---------------------- minute (0 - 59)
+# |  .---------------------- hour (0 - 23)
+# |  |  .---------------------- day of month (1 - 31)
+# |  |  |  .---------------------- month (1 - 12)
+# |  |  |  |  .---------------------- day of week (0 - 6) (Sunday to Saturday)
+# |  |  |  |  |
+# *  *  *  *  *
+
+# Common patterns:
+# "0 0 * * *"     - Daily at midnight
+# "0 */4 * * *"   - Every 4 hours
+# "30 2 * * 0"    - Every Sunday at 2:30 AM
+# "0 9-17 * * 1-5" - Weekdays 9 AM to 5 PM
+
+---
+# kubectl commands for Jobs and CronJobs:
+# kubectl get jobs
+# kubectl get cronjobs
+# kubectl describe job data-cleanup
+# kubectl logs -l job-name=data-cleanup
+# kubectl delete job data-cleanup
+# kubectl delete cronjob daily-backup

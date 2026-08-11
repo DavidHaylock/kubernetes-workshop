@@ -1,0 +1,115 @@
+"""
+Simple weather service demonstrating Kubernetes concepts.
+Fetches weather for hardcoded locations and returns JSON.
+"""
+
+import os
+
+import requests
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+
+app = FastAPI(title="Weather Service", version="1.0.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Hardcoded locations and their coordinates
+LOCATIONS = {
+    "london": {"lat": 51.5074, "lon": -0.1278, "name": "London, UK"},
+    "paris": {"lat": 48.8566, "lon": 2.3522, "name": "Paris, France"},
+    "tokyo": {"lat": 35.6762, "lon": 139.6503, "name": "Tokyo, Japan"},
+    "sydney": {"lat": -33.8688, "lon": 151.2093, "name": "Sydney, Australia"},
+}
+
+@app.get("/health")
+def health():
+    """Health check endpoint for Kubernetes liveness probe."""
+    return {"status": "healthy"}
+
+@app.get("/ready")
+def ready():
+    """Readiness check endpoint for Kubernetes readiness probe."""
+    return {"status": "ready"}
+
+@app.get("/locations")
+def list_locations():
+    """Return available locations."""
+    return {"locations": list(LOCATIONS.keys()), "count": len(LOCATIONS)}
+
+@app.get("/weather/{location}")
+def get_weather(location: str):
+    """
+    Fetch weather for a location.
+    Uses Open-Meteo API (free, no auth required).
+    """
+    location_lower = location.lower()
+
+    if location_lower not in LOCATIONS:
+        raise HTTPException(
+            status_code=404,
+            detail={
+                "error": f"Location '{location}' not found",
+                "available": list(LOCATIONS.keys()),
+            },
+        )
+
+    loc_data = LOCATIONS[location_lower]
+
+    try:
+        url = (
+            f"https://api.open-meteo.com/v1/forecast?"
+            f"latitude={loc_data['lat']}&longitude={loc_data['lon']}"
+            f"&current=temperature_2m,weather_code,wind_speed_10m"
+        )
+
+        response = requests.get(url, timeout=5)
+        response.raise_for_status()
+        weather_data = response.json()
+
+        current = weather_data.get("current", {})
+
+        return {
+            "location": loc_data["name"],
+            "coordinates": {
+                "latitude": loc_data["lat"],
+                "longitude": loc_data["lon"],
+            },
+            "current_weather": {
+                "temperature": current.get("temperature_2m"),
+                "wind_speed": current.get("wind_speed_10m"),
+                "weather_code": current.get("weather_code"),
+            },
+            "unit": "celsius",
+            "source": "Open-Meteo API",
+        }
+
+    except requests.exceptions.RequestException as e:
+        raise HTTPException(
+            status_code=500,
+            detail={"error": "Failed to fetch weather data", "details": str(e)},
+        )
+
+@app.get("/")
+def index():
+    """Root endpoint."""
+    return {
+        "name": "Weather Service",
+        "version": "1.0.0",
+        "endpoints": {
+            "/health": "Health check",
+            "/ready": "Readiness check",
+            "/locations": "List available locations",
+            "/weather/{location}": "Get current weather for a location",
+        },
+    }
+
+if __name__ == "__main__":
+    import uvicorn
+
+    port = int(os.getenv("PORT", "3001"))
+    uvicorn.run(app, host="0.0.0.0", port=port)

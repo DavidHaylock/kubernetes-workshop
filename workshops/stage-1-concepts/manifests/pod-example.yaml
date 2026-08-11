@@ -1,0 +1,25 @@
+# EXAMPLE: A simple Pod running nginx
+# Note: In production, use Deployments instead of Pods
+# Pods are ephemeral — if they crash, they're gone.
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: my-nginx-pod
+  labels:
+    app: nginx
+spec:
+  containers:
+  - name: nginx
+    image: nginx:latest
+    ports:
+    - containerPort: 80
+      name: http
+    # Resource requests/limits (optional but recommended)
+    resources:
+      requests:
+        memory: "64Mi"
+        cpu: "250m"
+      limits:
+        memory: "128Mi"
+        cpu: "500m"

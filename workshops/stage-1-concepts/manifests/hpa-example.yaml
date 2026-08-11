@@ -1,0 +1,194 @@
+# EXAMPLE: Horizontal Pod Autoscaler (HPA)
+# Automatically scale number of pods based on metrics
+
+---
+# Deployment to scale
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-app
+spec:
+  replicas: 2  # Initial replicas
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+      - name: web
+        image: nginx:latest
+        ports:
+        - containerPort: 80
+
+        # Resource requests required for HPA to work
+        resources:
+          requests:
+            cpu: "100m"        # HPA scales based on this
+            memory: "128Mi"
+          limits:
+            cpu: "500m"
+            memory: "256Mi"
+
+---
+# HPA v2 - scales based on CPU
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: web-app-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: web-app
+
+  minReplicas: 2
+  maxReplicas: 10
+
+  metrics:
+  # CPU utilization metric
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 80  # Scale up at 80% CPU usage
+
+---
+# HPA with memory scaling
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: memory-scaled-app
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: data-processor
+
+  minReplicas: 1
+  maxReplicas: 20
+
+  metrics:
+  # Memory utilization
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 70
+
+---
+# HPA with multiple metrics (scale if ANY metric threshold exceeded)
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: multi-metric-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: web-app
+
+  minReplicas: 2
+  maxReplicas: 50
+
+  metrics:
+  # Scale up at 60% CPU
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 60
+
+  # Scale up at 80% memory
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
+
+  # Scaling behavior
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300  # Wait 5 min before scaling down
+      policies:
+      - type: Percent
+        value: 50              # Scale down 50% of pods
+        periodSeconds: 15
+
+    scaleUp:
+      stabilizationWindowSeconds: 0    # Scale up immediately
+      policies:
+      - type: Percent
+        value: 100             # Scale up 100% (double)
+        periodSeconds: 15
+
+---
+# HPA with custom metrics (requires metrics server and custom metrics API)
+# Example: scale based on requests per second
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: custom-metric-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: api-service
+
+  minReplicas: 3
+  maxReplicas: 100
+
+  metrics:
+  # Custom metric from application
+  - type: Pods
+    pods:
+      metric:
+        name: requests_per_second
+      target:
+        type: AverageValue
+        averageValue: "1k"  # Scale if requests > 1000/sec per pod
+
+---
+# Requirements for HPA:
+#
+# 1. Metrics Server must be running (collects resource metrics)
+#    kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.6.1/components.yaml
+#
+# 2. Pods must have resource requests defined
+#    CPU and memory requests are used for percentage calculations
+#
+# 3. For custom metrics:
+#    - Custom Metrics API server (e.g., Prometheus adapter)
+#    - Application must expose metrics
+
+---
+# HPA metric types:
+#
+# Resource metrics (built-in):
+#   - CPU and memory (based on requests)
+#   - AverageUtilization: percentage of requested resource
+#
+# Custom metrics (requires custom metrics API):
+#   - Application-specific metrics (requests/sec, latency, etc.)
+#   - Exposed via metrics API
+#
+# External metrics:
+#   - Metrics from external systems
+#   - E.g., AWS load balancer request count, queue length
+
+---
+# kubectl commands for HPA:
+# kubectl get hpa                           # List HPA
+# kubectl describe hpa web-app-hpa
+# kubectl get hpa web-app-hpa -w            # Watch HPA status
+# kubectl delete hpa web-app-hpa
+#
+# kubectl top nodes                         # View node metrics
+# kubectl top pods                          # View pod metrics
+# kubectl top pods --all-namespaces

@@ -1,0 +1,83 @@
+# EXAMPLE: A Deployment running 3 replicas of an app
+# Deployments are the recommended way to manage Pods.
+# They handle: replication, rolling updates, rollback, etc.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-app
+  labels:
+    app: my-app
+spec:
+  # Desired number of replicas
+  replicas: 3
+
+  # Labels to select Pods managed by this Deployment
+  selector:
+    matchLabels:
+      app: my-app
+
+  # Strategy for updating Pods (RollingUpdate or Recreate)
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1           # One extra Pod during update
+      maxUnavailable: 0     # Keep all Pods available during update
+
+  # Template for Pods this Deployment creates
+  template:
+    metadata:
+      labels:
+        app: my-app
+        version: v1
+    spec:
+      containers:
+      - name: my-app
+        image: nginx:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 80
+          name: http
+
+        # Environment variables
+        env:
+        - name: LOG_LEVEL
+          value: "info"
+
+        # From ConfigMap (created separately)
+        - name: DATABASE_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: database-host
+
+        # From Secret (created separately)
+        - name: DATABASE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: db-password
+
+        # Resource requests/limits
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "250m"
+          limits:
+            memory: "128Mi"
+            cpu: "500m"
+
+        # Health checks
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 80
+          initialDelaySeconds: 10
+          periodSeconds: 10
+
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 5

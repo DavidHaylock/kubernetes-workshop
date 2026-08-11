@@ -1,0 +1,192 @@
+# EXAMPLE: Health Checks (Probes)
+# Three probe types: Liveness, Readiness, Startup
+# Probe types: httpGet, exec, tcpSocket
+
+---
+# Pod with all three probe types
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web-app
+spec:
+  containers:
+  - name: app
+    # traefik/whoami answers 200 on any path, so all three probes below pass —
+    # swap in your real app image and it'll behave the same as long as it
+    # actually serves /startup, /ready, and /health.
+    image: traefik/whoami
+    args: ["-port=8080"]
+    ports:
+    - containerPort: 8080
+
+    # STARTUP PROBE
+    # Disables liveness/readiness until app finishes starting
+    # Useful for apps with slow startup
+    startupProbe:
+      httpGet:
+        path: /startup
+        port: 8080
+      initialDelaySeconds: 0
+      periodSeconds: 5
+      failureThreshold: 30  # Allow 30 * 5s = 150s startup time
+
+    # READINESS PROBE
+    # Determines if pod should receive traffic
+    # If fails, Service won't route traffic here
+    readinessProbe:
+      httpGet:
+        path: /ready
+        port: 8080
+        httpHeaders:
+        - name: Custom-Header
+          value: "Awesome"
+      initialDelaySeconds: 10
+      periodSeconds: 5
+      timeoutSeconds: 2
+      successThreshold: 1
+      failureThreshold: 3
+
+    # LIVENESS PROBE
+    # Determines if pod is alive
+    # If fails, pod is restarted
+    livenessProbe:
+      httpGet:
+        path: /health
+        port: 8080
+      initialDelaySeconds: 15
+      periodSeconds: 10
+      timeoutSeconds: 2
+      failureThreshold: 3
+
+---
+# Pod with TCP socket probe (for databases, cache)
+apiVersion: v1
+kind: Pod
+metadata:
+  name: redis-cache
+spec:
+  containers:
+  - name: redis
+    image: redis:7
+    ports:
+    - containerPort: 6379
+
+    # TCP probe: check if port is open
+    readinessProbe:
+      tcpSocket:
+        port: 6379
+      initialDelaySeconds: 5
+      periodSeconds: 10
+
+    livenessProbe:
+      tcpSocket:
+        port: 6379
+      initialDelaySeconds: 15
+      periodSeconds: 10
+
+---
+# Pod with exec probe (run command inside container)
+apiVersion: v1
+kind: Pod
+metadata:
+  name: app-with-check-script
+spec:
+  containers:
+  - name: app
+    image: busybox:1.35
+    command: ["sleep", "3600"]
+
+    # Exec probe: run shell command, success if exit code 0
+    # (stand-ins below always pass — replace with your real
+    # /app/health-check.sh or `test -f /app/is-alive` once that file/script
+    # actually exists in your image)
+    readinessProbe:
+      exec:
+        command:
+        - /bin/sh
+        - -c
+        - echo healthy
+      initialDelaySeconds: 5
+      periodSeconds: 10
+
+    livenessProbe:
+      exec:
+        command:
+        - /bin/sh
+        - -c
+        - echo alive
+      initialDelaySeconds: 15
+      periodSeconds: 10
+
+---
+# Deployment with health checks
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-service
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+      - name: web
+        image: nginx:latest
+        ports:
+        - containerPort: 80
+
+        # Readiness probe
+        readinessProbe:
+          httpGet:
+            path: /index.html
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 5
+
+        # Liveness probe
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          failureThreshold: 3
+
+---
+# Probe configuration fields:
+#
+# initialDelaySeconds (default 0)
+#   Wait this many seconds before first check
+#
+# periodSeconds (default 10)
+#   Check every this many seconds
+#
+# timeoutSeconds (default 1)
+#   Timeout for single check
+#
+# successThreshold (default 1)
+#   Number of successes needed to mark as healthy
+#
+# failureThreshold (default 3)
+#   Number of failures before marking unhealthy
+
+---
+# When probes fail:
+#
+# Startup Probe fails:
+#   - Pod remains in ContainerCreating
+#   - After backoffLimit attempts, pod terminates
+#
+# Readiness Probe fails:
+#   - Pod marked NotReady
+#   - Service stops routing traffic
+#   - Remains running (not restarted)
+#
+# Liveness Probe fails:
+#   - Pod is killed and restarted
+#   - restartPolicy applies

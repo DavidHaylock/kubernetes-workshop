@@ -1,0 +1,82 @@
+# EXAMPLES: Different types of Services
+
+---
+# 1. ClusterIP Service (default)
+# Access only within the cluster
+apiVersion: v1
+kind: Service
+metadata:
+  name: my-app-clusterip
+  labels:
+    app: my-app
+spec:
+  type: ClusterIP
+  selector:
+    app: my-app          # Must match pod labels
+  ports:
+  - protocol: TCP
+    port: 80            # Port service listens on
+    targetPort: 8080    # Port container listens on
+    name: http
+
+# Usage: From within cluster, curl http://my-app-clusterip:80
+
+---
+# 2. NodePort Service
+# Access from outside the cluster via <node-ip>:<nodePort>
+apiVersion: v1
+kind: Service
+metadata:
+  name: my-app-nodeport
+  labels:
+    app: my-app
+spec:
+  type: NodePort
+  selector:
+    app: my-app
+  ports:
+  - protocol: TCP
+    port: 80            # Internal port
+    targetPort: 8080    # Container port
+    nodePort: 30080     # External port (30000-32767)
+    name: http
+
+# Usage: curl http://<minikube-ip>:30080
+
+---
+# 3. LoadBalancer Service
+# Cloud provider assigns external IP
+# (On minikube, this acts like NodePort without an external IP)
+apiVersion: v1
+kind: Service
+metadata:
+  name: my-app-loadbalancer
+  labels:
+    app: my-app
+spec:
+  type: LoadBalancer
+  selector:
+    app: my-app
+  ports:
+  - protocol: TCP
+    port: 80
+    targetPort: 8080
+    name: http
+
+# Usage: Cloud provider assigns external IP
+# kubectl get svc my-app-loadbalancer  # Shows EXTERNAL-IP
+
+---
+# 4. ExternalName Service
+# Route traffic to external service (outside cluster)
+apiVersion: v1
+kind: Service
+metadata:
+  name: external-database
+spec:
+  type: ExternalName
+  externalName: db.example.com
+  ports:
+  - port: 5432
+
+# Usage: From within cluster, pods can connect to external-database:5432

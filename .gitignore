@@ -1,0 +1,61 @@
+# Build artifacts
+*.o
+*.a
+*.so
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Environment files
+.env
+.env.local
+.venv
+venv/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Docker
+.docker/
+docker-compose.override.yml
+
+# Kubernetes
+*.kubeconfig
+kubeconfig
+.kube/
+
+# Minikube
+.minikube/
+minikube.log
+
+# Application specific
+certs/
+*.pem
+*.key
+*.crt
+
+# Node/npm
+node_modules/
+.next/
+pnpm-lock.yaml
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+*.tmp
+.tmp/
+data/
+*.tfstate.*
+*.tfstate
+.terraform

@@ -1,0 +1,99 @@
+# EXAMPLE: StatefulSet
+# StatefulSets manage stateful applications with stable identity
+# Pods have stable hostnames and persistent storage
+# Use for databases, queues, caches, etc.
+
+---
+# Headless service (required for StatefulSet)
+# Provides stable DNS names for each pod
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  clusterIP: None  # Headless service
+  selector:
+    app: postgres
+  ports:
+  - port: 5432
+    name: postgres
+
+---
+# StatefulSet for PostgreSQL
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres  # Must match service name
+  replicas: 3
+  selector:
+    matchLabels:
+      app: postgres
+
+  # Pod template
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:15
+        ports:
+        - containerPort: 5432
+          name: postgres
+
+        # Environment variables
+        env:
+        - name: POSTGRES_DB
+          value: myapp
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: postgres-secret
+              key: username
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: postgres-secret
+              key: password
+
+        # Resource requests/limits
+        resources:
+          requests:
+            cpu: "250m"
+            memory: "256Mi"
+          limits:
+            cpu: "1000m"
+            memory: "1Gi"
+
+        # Volume mount for data persistence
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql/data
+
+  # Persistent volume claims for each pod
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 10Gi
+
+---
+# Behavior characteristics of StatefulSet:
+# - Pods have stable, predictable hostnames: postgres-0, postgres-1, postgres-2
+# - Each pod gets its own PersistentVolumeClaim
+# - Pods start/stop in order (postgres-0, then postgres-1, then postgres-2)
+# - Deletion/scaling down follows reverse order
+
+---
+# kubectl commands for StatefulSet:
+# kubectl get statefulset
+# kubectl get pods -l app=postgres -o wide
+# kubectl delete statefulset postgres --cascade=background
+# kubectl scale statefulset postgres --replicas=5

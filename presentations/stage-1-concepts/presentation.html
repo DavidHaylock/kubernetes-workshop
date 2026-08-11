@@ -1,0 +1,1812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kubernetes Concepts Workshop</title>
+  <style>
+    :root {
+      --color-bg: #F8F9FB;
+      --color-bg-secondary: #F0F4F8;
+      --color-text-primary: #111827;
+      --color-text-secondary: #6B7280;
+      --color-text-tertiary: #9CA3AF;
+      --color-accent: #2563EB;
+      --color-accent-light: #DBEAFE;
+      --color-accent-dark: #1E40AF;
+      --color-secondary: #F97316;
+      --color-secondary-light: #FEE2E2;
+      --color-border: #E5E7EB;
+      --color-code-bg: #EFF6FF;
+
+      --font-family-display: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-family-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-family-code: "Monaco", "Menlo", "Courier New", monospace;
+
+      --font-size-xs: 0.75rem;
+      --font-size-sm: 0.875rem;
+      --font-size-base: 1rem;
+      --font-size-lg: 1.125rem;
+      --font-size-xl: 1.5rem;
+      --font-size-2xl: 2rem;
+      --font-size-3xl: 2.5rem;
+      --font-size-4xl: 3.5rem;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --color-bg: #0F1419;
+        --color-bg-secondary: #1A1F2E;
+        --color-text-primary: #F3F4F6;
+        --color-text-secondary: #D1D5DB;
+        --color-text-tertiary: #9CA3AF;
+        --color-accent: #60A5FA;
+        --color-accent-light: #1E3A8A;
+        --color-accent-dark: #93C5FD;
+        --color-secondary: #FB923C;
+        --color-secondary-light: #7C2D12;
+        --color-border: #374151;
+        --color-code-bg: #1E3A8A;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --color-bg: #0F1419;
+      --color-bg-secondary: #1A1F2E;
+      --color-text-primary: #F3F4F6;
+      --color-text-secondary: #D1D5DB;
+      --color-text-tertiary: #9CA3AF;
+      --color-accent: #60A5FA;
+      --color-accent-light: #1E3A8A;
+      --color-accent-dark: #93C5FD;
+      --color-secondary: #FB923C;
+      --color-secondary-light: #7C2D12;
+      --color-border: #374151;
+      --color-code-bg: #1E3A8A;
+    }
+
+    :root[data-theme="light"] {
+      --color-bg: #F8F9FB;
+      --color-bg-secondary: #F0F4F8;
+      --color-text-primary: #111827;
+      --color-text-secondary: #6B7280;
+      --color-text-tertiary: #9CA3AF;
+      --color-accent: #2563EB;
+      --color-accent-light: #DBEAFE;
+      --color-accent-dark: #1E40AF;
+      --color-secondary: #F97316;
+      --color-secondary-light: #FEE2E2;
+      --color-border: #E5E7EB;
+      --color-code-bg: #EFF6FF;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      font-family: var(--font-family-body);
+      background-color: var(--color-bg);
+      color: var(--color-text-primary);
+      transition: background-color 0.3s ease, color 0.3s ease;
+      overflow: hidden;
+      scrollbar-gutter: stable;
+    }
+
+    .container {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+      position: relative;
+    }
+    pre {
+      font-size: var(--font-size-xs);
+    }
+    .slide {
+      display: none;
+      flex: 1;
+      padding: 20rem 6rem 6rem;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    .slide.active {
+      display: block;
+      opacity: 1;
+    }
+
+    .slide-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 4rem 6rem 2rem;
+      background: linear-gradient(180deg, var(--color-bg) 0%, var(--color-bg) 80%, transparent 100%);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .slide-label {
+      font-size: var(--font-size-xs);
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--color-accent);
+      line-height: 1.4;
+      height: 1.2rem;
+    }
+
+    .slide-title {
+      font-size: var(--font-size-3xl);
+      font-weight: 700;
+      line-height: 1.2;
+      text-wrap: balance;
+      color: var(--color-text-primary);
+      margin: 0;
+    }
+
+    .slide-subtitle {
+      font-size: var(--font-size-xl);
+      color: var(--color-text-secondary);
+      line-height: 1.5;
+      max-width: 800px;
+    }
+
+    .slide-content {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      max-width: 900px;
+    }
+
+    .content-block {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .content-heading {
+      font-size: var(--font-size-2xl);
+      font-weight: 700;
+      text-wrap: balance;
+      color: var(--color-text-primary);
+    }
+
+    .content-text {
+      font-size: var(--font-size-lg);
+      line-height: 1.6;
+      color: var(--color-text-secondary);
+      max-width: 750px;
+      margin: 0;
+    }
+
+    .highlight-box {
+      background-color: var(--color-accent-light);
+      border-left: 4px solid var(--color-accent);
+      padding: 1.5rem;
+      border-radius: 4px;
+      font-size: var(--font-size-base);
+      color: var(--color-text-primary);
+    }
+
+    .highlight-box strong {
+      color: var(--color-accent-dark);
+    }
+
+    .code-block {
+      background-color: var(--color-code-bg);
+      border-radius: 4px;
+      overflow-x: auto;
+      border: 1px solid var(--color-border);
+    }
+
+    .code-block pre {
+      font-family: var(--font-family-code);
+      font-size: var(--font-size-xs);
+      line-height: 1.5;
+      color: var(--color-text-primary);
+      margin: 0;
+      padding: 1.5rem;
+      white-space: pre;
+      overflow-x: auto;
+    }
+
+    .code-block code {
+      font-family: var(--font-family-code);
+    }
+
+    .list-styled {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .list-item {
+      display: flex;
+      gap: 1rem;
+      align-items: flex-start;
+    }
+
+    .list-marker {
+      min-width: 1.5rem;
+      height: 1.5rem;
+      background-color: var(--color-accent);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: var(--font-size-xs);
+      font-weight: 700;
+      color: white;
+      flex-shrink: 0;
+      margin-top: 0.25rem;
+    }
+
+    .list-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .list-title {
+      font-weight: 700;
+      color: var(--color-text-primary);
+      font-size: var(--font-size-base);
+    }
+
+    .list-description {
+      font-size: var(--font-size-sm);
+      color: var(--color-text-secondary);
+      line-height: 1.5;
+    }
+
+    .three-column {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.5rem;
+      font-size: var(--font-size-sm);
+    }
+
+    .three-column .list-marker {
+      width: 2rem;
+      height: 2rem;
+      font-size: var(--font-size-xs);
+    }
+
+    .two-column {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      align-items: start;
+    }
+
+    .architecture-diagram {
+      background-color: var(--color-bg-secondary);
+      border: 1px solid var(--color-border);
+      border-radius: 4px;
+      overflow-x: auto;
+      margin: 1rem 0;
+    }
+
+    .architecture-diagram pre {
+      font-family: var(--font-family-code);
+      font-size: var(--font-size-sm);
+      line-height: 1.6;
+      color: var(--color-text-primary);
+      margin: 0;
+      padding: 2rem;
+      white-space: pre;
+      overflow-x: auto;
+    }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 2rem 6rem;
+      border-top: 1px solid var(--color-border);
+      background-color: var(--color-bg);
+      flex-shrink: 0;
+      min-height: 4.5rem;
+    }
+
+    .slide-counter {
+      font-size: var(--font-size-sm);
+      color: var(--color-text-tertiary);
+      min-width: 3rem;
+      line-height: 1.4;
+    }
+
+    .nav-buttons {
+      display: flex;
+      gap: 1rem;
+    }
+
+    .nav-btn {
+      background-color: var(--color-accent);
+      color: white;
+      border: none;
+      padding: 0.75rem 1.5rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: var(--font-size-sm);
+      font-weight: 700;
+      transition: all 0.2s ease;
+      line-height: 1.4;
+      min-height: 2.5rem;
+    }
+
+    .nav-btn:hover:not(:disabled) {
+      background-color: var(--color-accent-dark);
+      transform: translateY(-2px);
+    }
+
+    .nav-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .nav-btn.prev::before {
+      content: "← ";
+    }
+
+    .nav-btn.next::after {
+      content: " →";
+    }
+
+    .progress-bar {
+      flex: 1;
+      height: 4px;
+      background-color: var(--color-border);
+      margin: 0 2rem;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background-color: var(--color-accent);
+      transition: width 0.3s ease;
+    }
+
+    .theme-toggle {
+      background-color: transparent;
+      border: 1px solid var(--color-border);
+      color: var(--color-text-primary);
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: var(--font-size-base);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+    }
+
+    .theme-toggle:hover {
+      background-color: var(--color-accent-light);
+      border-color: var(--color-accent);
+    }
+
+    .controls {
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-block;
+      background-color: var(--color-secondary);
+      color: white;
+      padding: 0.25rem 0.75rem;
+      border-radius: 2px;
+      font-size: var(--font-size-xs);
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+
+    @media (max-width: 1024px) {
+      .slide {
+        padding: 16rem 3rem 6rem;
+      }
+
+      .slide-header {
+        padding: 2rem 3rem 1.5rem;
+      }
+
+      .footer {
+        padding: 1.5rem 3rem;
+      }
+
+      .slide-title {
+        font-size: var(--font-size-2xl);
+      }
+
+      .two-column, .three-column {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .slide {
+        padding: 14rem 1.5rem 6rem;
+      }
+
+      .slide-header {
+        padding: 1.5rem 1.5rem 1rem;
+      }
+
+      .footer {
+        padding: 1rem 1.5rem;
+        gap: 1rem;
+      }
+
+      .slide-title {
+        font-size: var(--font-size-xl);
+      }
+
+      .slide-subtitle {
+        font-size: var(--font-size-base);
+      }
+
+      .content-text {
+        font-size: var(--font-size-base);
+      }
+
+      .nav-btn {
+        padding: 0.5rem 1rem;
+        font-size: var(--font-size-xs);
+      }
+
+      .slide-counter {
+        font-size: var(--font-size-xs);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Slide 1: Title -->
+    <div class="slide active">
+      <div class="slide-header">
+        <div>
+          <div class="slide-label">Kubernetes Workshop</div>
+          <h1 class="slide-title">Container Orchestration Fundamentals</h1>
+        </div>
+        <p class="slide-subtitle">Comprehensive guide to Kubernetes concepts, resources, and deployment patterns.</p>
+      </div>
+    </div>
+
+    <!-- Slide 2: What is Kubernetes -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Stage 0</div>
+        <h2 class="slide-title">What is Kubernetes?</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text">Kubernetes (K8s) is an open-source container orchestration platform. It automates deployment, scaling, and management of containerized applications across clusters of machines.</p>
+        <p class="content-text">A <strong>cluster</strong> is made up of <strong>nodes</strong> — worker machines (VMs or physical) that actually run your Pods — managed by a <strong>control plane</strong> that schedules work and continuously reconciles desired state. This workshop's local setup (FLOCI, a k3s-backed cluster stood up via Terraform) runs a single node standing in for the whole cluster.</p>
+        <div class="highlight-box">
+          <strong>Core value:</strong> Declarative, self-healing infrastructure that handles failure, scaling, and updates automatically.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 3: Why Kubernetes -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Motivation</div>
+        <h2 class="slide-title">Why Kubernetes?</h2>
+      </div>
+      <div class="slide-content">
+        <div class="list-styled">
+          <div class="list-item">
+            <div class="list-marker">1</div>
+            <div class="list-content">
+              <div class="list-title">Declarative Configuration</div>
+              <div class="list-description">Describe desired state; K8s maintains it</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">2</div>
+            <div class="list-content">
+              <div class="list-title">Self-Healing</div>
+              <div class="list-description">Restarts failed containers, replaces dead pods automatically</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">3</div>
+            <div class="list-content">
+              <div class="list-title">Automatic Scaling</div>
+              <div class="list-description">Scale up for load, scale down to save resources</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">4</div>
+            <div class="list-content">
+              <div class="list-title">Rolling Updates</div>
+              <div class="list-description">Deploy new versions with zero downtime</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== PODS & LABELS ========== -->
+    <!-- Slide 4: Pods -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Core Building Blocks</div>
+        <h2 class="slide-title">Pods: Smallest Unit</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text">A Pod is the smallest deployable unit in Kubernetes. It wraps one or more containers (usually one). Containers in a Pod share a network namespace—same IP, can communicate via localhost.</p>
+        <div class="highlight-box">
+          <strong>When to use:</strong> Never directly in production. Use Deployments, StatefulSets, or DaemonSets instead.
+          <br><strong>When to create bare Pods:</strong> Local development, debugging, one-off testing, interactive troubleshooting.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 5: Pod Example -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Pod Definition</div>
+        <h2 class="slide-title">Pod Manifest</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>apiVersion: v1
+kind: Pod
+metadata:
+  name: my-app
+  labels:
+    app: web
+spec:
+  containers:
+  - name: app
+    image: nginx:latest
+    ports:
+    - containerPort: 80</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 6: Labels & Selectors -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Resource Organization</div>
+        <h2 class="slide-title">Labels & Selectors</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text">Labels are key-value pairs attached to resources. Selectors query resources by labels. This is how Kubernetes groups and manages resources.</p>
+        <div class="highlight-box">
+          <strong>Common label keys:</strong> <code style="background: var(--color-bg-secondary); padding: 0.25rem 0.5rem; border-radius: 2px; font-family: var(--font-family-code);">app, tier, env, version, team, component</code>
+          <br><strong>Deployments use label selectors to find Pods. Services use selectors to route traffic. You use labels for filtering and querying.</strong>
+        </div>
+        <p class="content-text"><strong>Best practice:</strong> Use consistent label names across your cluster. Avoid too many labels (3-5 is usually enough). Don't put data that changes frequently into labels.</p>
+      </div>
+    </div>
+
+    <!-- Slide 7: Labels Example -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Labels & Selectors</div>
+        <h2 class="slide-title">Labels Manifest Example</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>apiVersion: v1
+kind: Pod
+metadata:
+  name: web-app
+  labels:
+    app: web
+    tier: frontend
+    env: production
+spec:
+  containers:
+  - name: app
+    image: myapp:1.0
+
+# Not a standalone resource — this is the selector fragment
+# that a Deployment or Service would embed to match the
+# labels above:
+#
+# selector:
+#   matchLabels:
+#     app: web
+#     tier: frontend</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 8: Namespaces -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Resource Isolation</div>
+        <h2 class="slide-title">Namespaces</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text">Namespaces logically partition a cluster. They provide scope for names and resource isolation. Default namespace is "default".</p>
+        <div class="list-styled">
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">Scope isolation</div>
+              <div class="list-description">Resource names only need to be unique within a namespace</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">Multi-tenancy</div>
+              <div class="list-description">Separate teams/projects; apply quotas per namespace</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">NOT for security</div>
+              <div class="list-description">Pods in different namespaces can still communicate by default. Use NetworkPolicy + RBAC.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 9: Namespace Example -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Namespaces</div>
+        <h2 class="slide-title">Namespace Manifest</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code># Create a namespace
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: production
+---
+# Deploy in that namespace
+apiVersion: v1
+kind: Pod
+metadata:
+  name: myapp
+  namespace: production
+spec:
+  containers:
+  - name: app
+    image: myapp:1.0</code></pre>
+        </div>
+        <p class="content-text" style="margin-top: 1rem; color: var(--color-text-secondary); font-size: var(--font-size-sm);">Access across namespaces: <code style="background: var(--color-code-bg); padding: 0.25rem 0.5rem; border-radius: 2px; font-family: var(--font-family-code);">service-name.namespace.svc.cluster.local</code></p>
+      </div>
+    </div>
+
+    <!-- ========== WORKLOAD CONTROLLERS ========== -->
+    <!-- Slide 10: Deployments -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Workload Controllers</div>
+        <h2 class="slide-title">Deployments</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text">Deployments manage Pods for you. They maintain a desired number of replicas, replace failed pods, and handle rolling updates with zero downtime.</p>
+        <div class="highlight-box">
+          <strong>Best for:</strong> Stateless applications (web servers, APIs, microservices). Use when you need replicas, updates, and rollbacks. The default choice for most workloads.
+          <br><strong>When NOT to use:</strong> Stateful apps (use StatefulSet). Node-level services (use DaemonSet). Batch jobs (use Job). One-off tasks needing single pod.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 11: Deployment Example -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Deployment Definition</div>
+        <h2 class="slide-title">Deployment Manifest</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-app
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+      - name: web
+        image: nginx:1.24
+        ports:
+        - containerPort: 80</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 12: ReplicaSets -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Workload Controllers</div>
+        <h2 class="slide-title">ReplicaSets</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text">ReplicaSets ensure a specified number of pod replicas are running. Deployments manage ReplicaSets under the hood, handling rolling updates.</p>
+        <div class="highlight-box">
+          <strong>When to use:</strong> Almost never directly. Use Deployments for updates, StatefulSets for stateful apps.
+          <br><strong>Rare case:</strong> Custom controllers that need to manage ReplicaSets directly, bypassing the Deployment rollout mechanism entirely (very advanced, uncommon outside platform tooling).
+          <br><strong>Why Deployments over ReplicaSets:</strong> Deployments add rolling updates, history, and rollback without manual replica management.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 13: StatefulSets -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Workload Controllers</div>
+        <h2 class="slide-title">StatefulSets</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text">StatefulSets manage stateful applications. Pods have stable, unique identities (hostnames, ordered startup/shutdown) and persistent storage.</p>
+        <div class="highlight-box">
+          <strong>Best for:</strong> Databases (PostgreSQL, MySQL), message queues (RabbitMQ), caches (Redis), anything requiring stable identity or persistent storage.
+          <br><strong>When NOT to use:</strong> Stateless services (use Deployment instead). Apps that don't need stable hostnames or persistent storage. StatefulSets are complex—only use if you really need statefulness.
+          <br><strong>⚠️ Not automatic replication:</strong> A StatefulSet with <code style="background: var(--color-bg-secondary); padding: 0.25rem 0.5rem; border-radius: 2px; font-family: var(--font-family-code);">replicas: 3</code> gives each Pod a stable identity and its own volume — it does <em>not</em> wire up database replication for you. A 3-replica vanilla Postgres StatefulSet is three independent, non-replicated databases unless you add real clustering (e.g. Patroni, CloudNativePG) or use an operator built for it.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 14: StatefulSet Example -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">StatefulSet Definition</div>
+        <h2 class="slide-title">StatefulSet Manifest</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres
+  replicas: 3
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:15
+        ports:
+        - containerPort: 5432</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 15: DaemonSets -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Workload Controllers</div>
+        <h2 class="slide-title">DaemonSets</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text">DaemonSets ensure a Pod runs on every node in the cluster (or selected nodes). Used for node-level operations.</p>
+        <div class="highlight-box">
+          <strong>Common uses:</strong> Logging agents (Fluentd, Logstash), monitoring agents (Prometheus), network plugins, storage provisioners.
+          <br><strong>When NOT to use:</strong> For services needing only a few replicas (use Deployment). For leader-election workloads. You cannot easily control replica count with DaemonSets—it's always all selected nodes.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 16: DaemonSet Example -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">DaemonSet Definition</div>
+        <h2 class="slide-title">DaemonSet Manifest</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: logging-agent
+spec:
+  selector:
+    matchLabels:
+      app: fluentd
+  template:
+    metadata:
+      labels:
+        app: fluentd
+    spec:
+      containers:
+      - name: fluentd
+        image: fluent/fluentd:latest
+        volumeMounts:
+        - name: varlog
+          mountPath: /var/log
+      volumes:
+      - name: varlog
+        hostPath:
+          path: /var/log</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 17: Jobs -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Batch Workloads</div>
+        <h2 class="slide-title">Jobs & CronJobs</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text"><strong>Jobs</strong> run a task to completion. Pod restarts on failure until success. <strong>CronJobs</strong> run Jobs on a schedule.</p>
+        <div class="highlight-box">
+          <strong>Use cases:</strong> Batch processing, backups, reports, cleanup tasks, data migrations.
+          <br><strong>⚠️ Gotchas:</strong> Failed pods aren't auto-deleted. Set backoffLimit to prevent infinite restarts. Jobs must be idempotent (safe to re-run). CronJobs can create duplicate Jobs if controller restarts—use idempotent processing.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 18: Job Example -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Job Definition</div>
+        <h2 class="slide-title">Job & CronJob Manifest</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>apiVersion: batch/v1
+kind: Job
+metadata:
+  name: data-backup
+spec:
+  template:
+    spec:
+      containers:
+      - name: backup
+        image: myapp:backup
+      restartPolicy: OnFailure
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: daily-backup
+spec:
+  schedule: "0 2 * * *"  # 2 AM daily
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: backup
+            image: myapp:backup</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== NETWORKING ========== -->
+    <!-- Slide 19: Services -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Networking</div>
+        <h2 class="slide-title">Services: Stable Access</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text">Pods are ephemeral—they get created and destroyed. A Service provides a stable IP address and DNS name to access your Pods, acting as a load balancer.</p>
+        <div class="highlight-box">
+          <strong>Key insight:</strong> Services decouple consumers from the Pod lifecycle. Traffic automatically routes to healthy Pods.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 20: Service Types -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Service Types</div>
+        <h2 class="slide-title">Four Service Types</h2>
+      </div>
+      <div class="slide-content">
+        <div class="three-column">
+          <div class="list-item">
+            <div class="list-marker">1</div>
+            <div class="list-content">
+              <div class="list-title">ClusterIP (Default)</div>
+              <div class="list-description">Internal-only. Use for inter-pod communication. Most common.</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">2</div>
+            <div class="list-content">
+              <div class="list-title">NodePort</div>
+              <div class="list-description">Dev/test only. Exposes on every node (port 30000-32767). Inefficient, port management headache.</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">3</div>
+            <div class="list-content">
+              <div class="list-title">LoadBalancer</div>
+              <div class="list-description">Production external access. Requires cloud provider support. Use Ingress for HTTP instead.</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">4</div>
+            <div class="list-content">
+              <div class="list-title">ExternalName</div>
+              <div class="list-description">DNS alias to external service. Rare; use for legacy system integration.</div>
+            </div>
+          </div>
+        </div>
+        <div class="highlight-box" style="margin-top: 1.5rem;">
+          <strong>Decision tree:</strong> Internal traffic? ClusterIP. External HTTP/HTTPS? Use Ingress + ClusterIP. External non-HTTP? LoadBalancer. Local dev? NodePort.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 21: Service Example -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Service Definition</div>
+        <h2 class="slide-title">Service Manifest</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>apiVersion: v1
+kind: Service
+metadata:
+  name: web-service
+spec:
+  type: ClusterIP
+  selector:
+    app: web
+  ports:
+  - protocol: TCP
+    port: 80           # Port other Pods use to reach this Service
+    targetPort: 80     # Port the container listens on (matches the Deployment)</code></pre>
+        </div>
+        <p class="content-text" style="margin-top: 1rem; color: var(--color-text-secondary); font-size: var(--font-size-sm);">Access: <code style="background: var(--color-code-bg); padding: 0.25rem 0.5rem; border-radius: 2px; font-family: var(--font-family-code);">curl http://web-service.default.svc.cluster.local:80</code></p>
+      </div>
+    </div>
+
+    <!-- Slide 22: Ingress -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Networking</div>
+        <h2 class="slide-title">Ingress: HTTP Routing</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text">Ingress routes HTTP/HTTPS traffic into the cluster. It acts like a reverse proxy, mapping hostnames and paths to services.</p>
+        <div class="highlight-box">
+          <strong>When to use:</strong> Production HTTP/HTTPS, multiple services on one domain, path-based routing, TLS termination.
+          <br><strong>When NOT to use:</strong> Non-HTTP protocols (gRPC with TLS, TCP, UDP), real-time protocols (WebSockets on some controllers), protocols needing L4 routing.
+          <br><strong>Requires:</strong> Ingress controller installed (nginx, AWS ALB, etc). Check your cluster has one.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 23: Ingress Example -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Ingress Definition</div>
+        <h2 class="slide-title">Ingress Manifest</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: app-ingress
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: myapp.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: web-service
+            port:
+              number: 80</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== CONFIGURATION ========== -->
+    <!-- Slide 24: ConfigMaps & Secrets -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Configuration Management</div>
+        <h2 class="slide-title">ConfigMaps & Secrets</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text">Store configuration and sensitive data separately from container images.</p>
+        <div class="two-column">
+          <div class="content-block">
+            <div class="badge">Non-sensitive</div>
+            <div class="list-title">ConfigMap</div>
+            <div class="list-description">Environment variables, config files, feature flags. Max ~1MB per ConfigMap.</div>
+          </div>
+          <div class="content-block">
+            <div class="badge">Sensitive</div>
+            <div class="list-title">Secret</div>
+            <div class="list-description">Passwords, API keys, TLS certificates. Base64 encoded (not encrypted by default!).</div>
+          </div>
+        </div>
+        <div class="highlight-box" style="margin-top: 1.5rem;">
+          <strong>⚠️ Gotchas:</strong> Secrets are base64-encoded, not encrypted. Enable encryption at rest. Don't commit secrets to git. For highly sensitive data, use external vault (HashiCorp Vault, AWS Secrets Manager).
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 25: ConfigMap/Secret Example -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Configuration</div>
+        <h2 class="slide-title">ConfigMap & Secret Manifest</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+data:
+  LOG_LEVEL: "info"
+  DATABASE_HOST: "db.example.com"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: app-secrets
+type: Opaque
+data:
+  DATABASE_PASSWORD: cGFzc3dvcmQxMjM=  # base64</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 26: Volumes & Persistence -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Storage</div>
+        <h2 class="slide-title">Volumes & Persistence</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text"><strong>Volumes</strong> provide storage to Pods. <strong>PersistentVolumes (PV)</strong> are cluster-level resources. <strong>PersistentVolumeClaims (PVC)</strong> are Pod storage requests.</p>
+        <div class="highlight-box">
+          <strong>Choosing volume types:</strong>
+          <br>• <strong>emptyDir:</strong> Temporary scratch space, lost on pod restart. Use for caching, temp files.
+          <br>• <strong>hostPath:</strong> Node's local storage. Dev/test only—breaks on node failure or reschedule.
+          <br>• <strong>PersistentVolume:</strong> Production persistent storage. Survives pod/node failure if using cloud volumes.
+          <br>• <strong>ConfigMap/Secret:</strong> Mounted as files. Use for config injection, not data storage.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 27: PersistentVolume Example -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Persistence</div>
+        <h2 class="slide-title">PersistentVolume & PVC</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: my-pv
+spec:
+  storageClassName: manual  # opts out of dynamic provisioning
+  capacity:                 # so this PVC binds THIS PV directly
+    storage: 10Gi
+  accessModes:
+    - ReadWriteOnce
+  hostPath:
+    path: /data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: my-pvc
+spec:
+  storageClassName: manual  # must match the PV above
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== RESOURCE MANAGEMENT ========== -->
+    <!-- Slide 28: Probes -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Pod Health</div>
+        <h2 class="slide-title">Probes: Health Checks</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text">Probes are health checks that determine pod status. Three types:</p>
+        <div class="list-styled">
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">Liveness Probe</div>
+              <div class="list-description">Is the app running? Restarts pod if fails. Wrong config causes restart loops.</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">Readiness Probe</div>
+              <div class="list-description">Ready for traffic? Removes from load balancer if fails. Allows graceful degradation.</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">Startup Probe</div>
+              <div class="list-description">App still starting? Disables other probes until success. Use for slow-starting apps.</div>
+            </div>
+          </div>
+        </div>
+        <div class="highlight-box" style="margin-top: 1.5rem;">
+          <strong>⚠️ Gotchas:</strong> Overly aggressive probes cause false restarts. Set initialDelaySeconds high for slow apps. Never make liveness and readiness identical—readiness should be stricter.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 29: Probes Example -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Health Checks</div>
+        <h2 class="slide-title">Probe Manifest</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>apiVersion: v1
+kind: Pod
+metadata:
+  name: app
+spec:
+  containers:
+  - name: app
+    image: myapp:1.0
+    livenessProbe:
+      httpGet:
+        path: /health
+        port: 8080
+      initialDelaySeconds: 10
+      periodSeconds: 10
+    readinessProbe:
+      httpGet:
+        path: /ready
+        port: 8080
+      initialDelaySeconds: 5
+      periodSeconds: 5</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 30: Resource Requests & Limits -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Resource Management</div>
+        <h2 class="slide-title">Requests & Limits</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text"><strong>Requests</strong> tell K8s how much resources a pod needs (scheduler guarantee). <strong>Limits</strong> cap how much it can use.</p>
+        <div class="list-styled">
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">Request</div>
+              <div class="list-description">Minimum needed. Scheduler ensures node has this. A container can burst above its request freely (up to its limit).</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">Limit</div>
+              <div class="list-description">Max allowed. Memory pod killed (OOMKilled) if exceeded. CPU throttled.</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">Best practice</div>
+              <div class="list-description">Set requests equal to limit for predictable performance. Set both for all production pods.</div>
+            </div>
+          </div>
+        </div>
+        <div class="highlight-box" style="margin-top: 1.5rem;">
+          <strong>⚠️ Common mistakes:</strong> Setting limit too low breaks HPA. Not setting requests wastes cluster. Forgetting limits causes noisy neighbor problems.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 31: Resources Example -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Resource Limits</div>
+        <h2 class="slide-title">Requests & Limits Manifest</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>apiVersion: v1
+kind: Pod
+metadata:
+  name: app
+spec:
+  containers:
+  - name: app
+    image: myapp:1.0
+    resources:
+      requests:
+        cpu: "100m"        # 0.1 CPU core
+        memory: "128Mi"    # 128 MB
+      limits:
+        cpu: "500m"        # Max 0.5 CPU core
+        memory: "512Mi"    # Max 512 MB</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 32: HPA -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Advanced Scaling</div>
+        <h2 class="slide-title">Horizontal Pod Autoscaler (HPA)</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text">HPA automatically scales the number of Pods based on metrics like CPU usage or memory.</p>
+        <div class="highlight-box">
+          <strong>How it works:</strong> Monitor metrics → if usage exceeds threshold, add pods → if usage drops, remove pods.
+          <br><strong>Prerequisites:</strong> Metrics server must be installed. Resource requests required on pods (HPA uses them to calculate utilization %).
+          <br><strong>When NOT to use:</strong> Stateful workloads (databases), batch jobs, apps that can't scale horizontally, workloads with long startup times.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 33: HPA Example -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Auto-scaling</div>
+        <h2 class="slide-title">HPA Manifest</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: web-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: web-app
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 80</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 34: Init Containers -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Pod Initialization</div>
+        <h2 class="slide-title">Init Containers</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text">Init containers run before app containers and must complete successfully. Used for setup tasks.</p>
+        <div class="highlight-box">
+          <strong>Common uses:</strong> Download configuration, wait for dependencies, run migrations, seed databases, prepare volumes.
+          <br><strong>Init Containers vs Sidecars:</strong> Init runs once before app, then exits. Sidecars run alongside app for lifetime. Use init for setup, sidecars for ongoing tasks (logging, proxying).
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 35: Init Container Example -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Pod Initialization</div>
+        <h2 class="slide-title">Init Container Manifest</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>apiVersion: v1
+kind: Pod
+metadata:
+  name: myapp
+spec:
+  initContainers:
+  - name: init-myservice
+    image: busybox:1.28
+    command: ['sh', '-c', 'until nslookup myservice; do echo waiting; sleep 2; done']
+  containers:
+  - name: app
+    image: myapp:1.0
+    ports:
+    - containerPort: 8080</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 36: Architecture Overview -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Overview</div>
+        <h2 class="slide-title">Complete Architecture</h2>
+      </div>
+      <div class="slide-content">
+        <div class="architecture-diagram">
+          <pre>┌────────────────────────────────────────────────────────────────┐
+│  Kubernetes Cluster                                            │
+├────────────────────────────────────────────────────────────────┤
+│  Control Plane: schedules Pods, enforces desired state         │
+│                                                                │
+│  Ingress: myapp.example.com                                    │
+│      ↓                                                         │
+│  ┌────────────────────────────┐                                │
+│  │ Service: web-service:80    │                                │
+│  │ (stable IP, DNS, routing)  │                                │
+│  └────────────────────────────┘                                │
+│        ↓                  ↓                                    │
+│  ┌── Node 1 ────────┐  ┌── Node 2 ───┐                         │
+│  │ ┌────┐  ┌────┐  │  │ ┌────┐      │                          │
+│  │ │Pod1│  │Pod2│  │  │ │Pod3│      │                          │
+│  │ └────┘  └────┘  │  │ └────┘      │                          │
+│  │  :8080   :8080  │  │  :8080      │                          │
+│  └──────────────────┘  └─────────────┘                         │
+│     Deployment: 3 replicas — scheduler                         │
+│     spreads Pods across nodes                                  │
+│                                                                │
+│  ┌──────────────┐  ┌──────────────┐                            │
+│  │ ConfigMap    │  │ Secret       │                            │
+│  │ app-config   │  │ app-secrets  │                            │
+│  └──────────────┘  └──────────────┘                            │
+│                                                                │
+│  ┌──────────────────────────┐                                  │
+│  │ PersistentVolume: data   │                                  │
+│  │ storage for stateful apps│                                  │
+│  └──────────────────────────┘                                  │
+│                                                                │
+│  Namespace: production                                         │
+│  Labels: app=web, tier=frontend, env=prod                      │
+└────────────────────────────────────────────────────────────────┘</pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 37: Resource Types Summary -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Summary</div>
+        <h2 class="slide-title">Kubernetes Resource Types</h2>
+      </div>
+      <div class="slide-content">
+        <div class="three-column">
+          <div>
+            <div class="list-title" style="color: var(--color-accent); margin-bottom: 1rem;">Workloads</div>
+            <div class="list-styled" style="gap: 0.5rem; font-size: var(--font-size-sm);">
+              <div>• Pod</div>
+              <div>• Deployment</div>
+              <div>• StatefulSet</div>
+              <div>• DaemonSet</div>
+              <div>• Job / CronJob</div>
+            </div>
+          </div>
+          <div>
+            <div class="list-title" style="color: var(--color-accent); margin-bottom: 1rem;">Networking</div>
+            <div class="list-styled" style="gap: 0.5rem; font-size: var(--font-size-sm);">
+              <div>• Service</div>
+              <div>• Ingress</div>
+              <div>• NetworkPolicy</div>
+            </div>
+          </div>
+          <div>
+            <div class="list-title" style="color: var(--color-accent); margin-bottom: 1rem;">Config & Storage</div>
+            <div class="list-styled" style="gap: 0.5rem; font-size: var(--font-size-sm);">
+              <div>• ConfigMap</div>
+              <div>• Secret</div>
+              <div>• PersistentVolume</div>
+              <div>• PersistentVolumeClaim</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 38: Key Principles -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Principles</div>
+        <h2 class="slide-title">Kubernetes Design Principles</h2>
+      </div>
+      <div class="slide-content">
+        <div class="list-styled">
+          <div class="list-item">
+            <div class="list-marker">1</div>
+            <div class="list-content">
+              <div class="list-title">Declarative Configuration</div>
+              <div class="list-description">Describe desired state; K8s makes it happen</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">2</div>
+            <div class="list-content">
+              <div class="list-title">Level-triggered, not edge-triggered</div>
+              <div class="list-description">K8s continuously reconciles state, not one-time events</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">3</div>
+            <div class="list-content">
+              <div class="list-title">Label-based grouping</div>
+              <div class="list-description">Labels are the organizing principle for all resources</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">4</div>
+            <div class="list-content">
+              <div class="list-title">Immutable infrastructure</div>
+              <div class="list-description">Containers don't change; replace pods instead</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 39: Common Patterns -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Patterns</div>
+        <h2 class="slide-title">Common Deployment Patterns</h2>
+      </div>
+      <div class="slide-content">
+        <div class="list-styled">
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">Rolling Update</div>
+              <div class="list-description">Gradually replace old pods with new ones (default for Deployments)</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">Blue-Green Deployment</div>
+              <div class="list-description">Run two identical environments, switch traffic between them</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">Canary Deployment</div>
+              <div class="list-description">Route small percentage of traffic to new version, gradually increase</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">GitOps</div>
+              <div class="list-description">Git as source of truth; continuous reconciliation with cluster state</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 40: Kubectl Commands -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Tools</div>
+        <h2 class="slide-title">Essential kubectl Commands</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code># View resources
+kubectl get pods -n production
+kubectl describe pod <pod-name>
+kubectl logs <pod-name> -f
+
+# Apply configuration
+kubectl apply -f deployment.yaml
+kubectl delete -f deployment.yaml
+
+# Update and manage
+kubectl scale deployment myapp --replicas=5
+kubectl set image deployment/myapp app=myapp:2.0
+kubectl rollout status deployment/myapp
+kubectl rollout undo deployment/myapp
+
+# Debugging
+kubectl exec -it <pod-name> -- /bin/sh
+kubectl port-forward svc/myapp 8080:80</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== INTERACTIVE SESSION ========== -->
+    <!-- Slide 41: Interactive Session Intro -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Hands-On</div>
+        <h2 class="slide-title">Interactive Session: weather-api</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text">Everything so far has been theory. Now we'll run the exact same object types — Pod, Deployment, Service — against this workshop's local cluster, using the <code style="background: var(--color-code-bg); padding: 0.25rem 0.5rem; border-radius: 2px; font-family: var(--font-family-code);">Makefile</code> in <code style="background: var(--color-code-bg); padding: 0.25rem 0.5rem; border-radius: 2px; font-family: var(--font-family-code);">workshops/stage-1-concepts</code>. No YAML yet — just imperative <code style="background: var(--color-code-bg); padding: 0.25rem 0.5rem; border-radius: 2px; font-family: var(--font-family-code);">kubectl</code> commands, wrapped as make targets.</p>
+        <div class="list-styled">
+          <div class="list-item">
+            <div class="list-marker">1</div>
+            <div class="list-content">
+              <div class="list-title">Run & inspect a bare Pod</div>
+              <div class="list-description">See exactly why bare Pods are debugging-only (slide 4)</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">2</div>
+            <div class="list-content">
+              <div class="list-title">Promote it to a Deployment</div>
+              <div class="list-description">Watch self-healing replace a Pod you kill by hand</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">3</div>
+            <div class="list-content">
+              <div class="list-title">Expose it with a Service</div>
+              <div class="list-description">Reach it through a stable address instead of a Pod IP</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">4</div>
+            <div class="list-content">
+              <div class="list-title">Clean up</div>
+              <div class="list-description">See which resources do — and don't — get deleted together</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 42: Step 1 - Run & Inspect a Bare Pod -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Interactive Session · Step 1</div>
+        <h2 class="slide-title">Run & Inspect a Bare Pod</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>make run-pod          # kubectl run weather-api --image=... -n workspace --restart=Never
+make describe-pod     # kubectl describe pod weather-api -n workspace
+make logs-pod         # kubectl logs pod/weather-api -n workspace</code></pre>
+        </div>
+        <div class="highlight-box">
+          <strong>This is slide 4 made real:</strong> nothing is watching this Pod. Try <code style="background: var(--color-bg-secondary); padding: 0.25rem 0.5rem; border-radius: 2px; font-family: var(--font-family-code);">kubectl delete pod weather-api -n workspace</code> and it's just gone — no controller replaces it. That's the gap Deployments fill.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 43: Step 2 - From Pod to Deployment -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Interactive Session · Step 2</div>
+        <h2 class="slide-title">Promote to a Deployment</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>make delete-pod          # remove the bare pod first
+make create-deployment   # kubectl create deployment weather-api --image=... -n workspace
+make logs-deployment     # kubectl logs deployment/weather-api -n workspace</code></pre>
+        </div>
+        <div class="highlight-box">
+          <strong>Try this live:</strong> run <code style="background: var(--color-bg-secondary); padding: 0.25rem 0.5rem; border-radius: 2px; font-family: var(--font-family-code);">kubectl delete pod &lt;pod-name&gt; -n workspace</code> on the Pod this Deployment owns and watch a replacement appear within seconds. That's the reconciliation loop from slide 2, not magic — the Deployment's controller noticed actual state drifted from desired state and corrected it.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 44: Step 3 - Expose It With a Service -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Interactive Session · Step 3</div>
+        <h2 class="slide-title">Expose It With a Service</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>make expose-deployment   # kubectl expose deployment weather-api --port=8000 --target-port=8000 -n workspace
+make k8s-open-svc-api    # kubectl port-forward svc/weather-api -n workspace 8000:8000
+
+curl http://localhost:8000/health
+curl http://localhost:8000/weather/tokyo</code></pre>
+        </div>
+        <div class="highlight-box">
+          <strong>Connects to slide 21:</strong> <code style="background: var(--color-bg-secondary); padding: 0.25rem 0.5rem; border-radius: 2px; font-family: var(--font-family-code);">--port</code> is what you (the client) connect to; <code style="background: var(--color-bg-secondary); padding: 0.25rem 0.5rem; border-radius: 2px; font-family: var(--font-family-code);">--target-port</code> is what the container listens on. Delete and recreate the Pod again mid-session — the Service address doesn't change, only the Pod behind it does.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 45: Step 4 - Clean Up -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Interactive Session · Step 4</div>
+        <h2 class="slide-title">Tear It Down</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>make delete-deployment   # kubectl delete deployment weather-api -n workspace
+make delete-service      # kubectl delete service weather-api -n workspace</code></pre>
+        </div>
+        <div class="highlight-box">
+          <strong>⚠️ Gotcha worth seeing once:</strong> run <code style="background: var(--color-bg-secondary); padding: 0.25rem 0.5rem; border-radius: 2px; font-family: var(--font-family-code);">make delete-deployment</code> alone and check <code style="background: var(--color-bg-secondary); padding: 0.25rem 0.5rem; border-radius: 2px; font-family: var(--font-family-code);">kubectl get svc -n workspace</code> — the Service is still there. Deleting a Deployment only removes what it owns (its Pods); a Service is a separate object and needs its own delete. Kubernetes doesn't infer "you probably meant both."
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== WRAP-UP & SYNTHESIS ========== -->
+    <!-- Slide 46: Key Takeaways -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Summary</div>
+        <h2 class="slide-title">Key Takeaways</h2>
+      </div>
+      <div class="slide-content">
+        <div class="list-styled">
+          <div class="list-item">
+            <div class="list-marker">✓</div>
+            <div class="list-content">
+              <div class="list-title">Pods are ephemeral</div>
+              <div class="list-description">Use Deployments, StatefulSets, or DaemonSets to manage them</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">✓</div>
+            <div class="list-content">
+              <div class="list-title">Services provide stable networking</div>
+              <div class="list-description">Decouple consumers from pod lifecycle</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">✓</div>
+            <div class="list-content">
+              <div class="list-title">Labels organize everything</div>
+              <div class="list-description">Used by Deployments, Services, HPA, and more</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">✓</div>
+            <div class="list-content">
+              <div class="list-title">Declarative configuration is powerful</div>
+              <div class="list-description">Describe desired state; K8s handles the rest</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 47: Next Steps -->
+    <div class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="slide-label">What's Next</div>
+          <h2 class="slide-title">Ready to Deploy</h2>
+        </div>
+        <p class="slide-subtitle">You now understand Kubernetes fundamentals, and just ran a real Pod → Deployment → Service through the imperative <code style="background: var(--color-code-bg); padding: 0.25rem 0.5rem; border-radius: 2px; font-family: var(--font-family-code);">kubectl</code> commands you'll use most day-to-day. Next: write those same objects as YAML manifests, and explore Helm for templating and orchestration.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <div class="slide-counter">
+      <span id="current-slide">1</span> / <span id="total-slides">47</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+    <div class="controls">
+      <button class="theme-toggle" id="theme-toggle" title="Toggle theme">🌙</button>
+      <nav class="nav-buttons">
+        <button class="nav-btn prev" id="prev-btn">Prev</button>
+        <button class="nav-btn next" id="next-btn">Next</button>
+      </nav>
+    </div>
+  </div>
+
+  <script>
+    let currentSlide = 0;
+    const slides = document.querySelectorAll('.slide');
+    const totalSlides = slides.length;
+
+    function showSlide(n) {
+      slides.forEach(slide => slide.classList.remove('active'));
+      slides[n].classList.add('active');
+
+      document.getElementById('current-slide').textContent = n + 1;
+      document.getElementById('progress-fill').style.width = ((n + 1) / totalSlides * 100) + '%';
+
+      document.getElementById('prev-btn').disabled = n === 0;
+      document.getElementById('next-btn').disabled = n === totalSlides - 1;
+    }
+
+    document.getElementById('prev-btn').addEventListener('click', () => {
+      if (currentSlide > 0) {
+        currentSlide--;
+        showSlide(currentSlide);
+      }
+    });
+
+    document.getElementById('next-btn').addEventListener('click', () => {
+      if (currentSlide < totalSlides - 1) {
+        currentSlide++;
+        showSlide(currentSlide);
+      }
+    });
+
+    // Keyboard navigation
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') document.getElementById('prev-btn').click();
+      if (e.key === 'ArrowRight') document.getElementById('next-btn').click();
+    });
+
+    // Theme toggle
+    const themeToggle = document.getElementById('theme-toggle');
+    const html = document.documentElement;
+
+    const savedTheme = localStorage.getItem('theme');
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const initialTheme = savedTheme || (prefersDark ? 'dark' : 'light');
+
+    html.setAttribute('data-theme', initialTheme);
+    updateThemeToggle(initialTheme);
+
+    themeToggle.addEventListener('click', () => {
+      const currentTheme = html.getAttribute('data-theme');
+      const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+      html.setAttribute('data-theme', newTheme);
+      localStorage.setItem('theme', newTheme);
+      updateThemeToggle(newTheme);
+    });
+
+    function updateThemeToggle(theme) {
+      themeToggle.textContent = theme === 'dark' ? '☀️' : '🌙';
+    }
+
+    // Initialize
+    showSlide(0);
+  </script>
+</body>
+</html>

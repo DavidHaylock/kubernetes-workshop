@@ -1,0 +1,66 @@
+# EXAMPLE: Namespaces
+# Namespaces provide logical partition of cluster resources
+# Each namespace has its own resource names and isolation
+
+---
+# Create a namespace
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: production
+
+---
+# Another namespace
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: staging
+
+---
+# Pod deployed in production namespace
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web-app
+  namespace: production
+  labels:
+    app: web
+spec:
+  containers:
+  - name: web
+    image: nginx:latest
+    ports:
+    - containerPort: 80
+
+---
+# Service in production namespace
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-service
+  namespace: production
+spec:
+  type: ClusterIP
+  selector:
+    app: web
+  ports:
+  - protocol: TCP
+    port: 80
+    targetPort: 80
+
+---
+# Accessing services across namespaces
+# Within same namespace:   curl http://web-service:80
+# From another namespace:  curl http://web-service.production.svc.cluster.local:80
+#                          curl http://web-service.production:80
+
+---
+# Set default namespace (avoids typing -n flag repeatedly)
+# kubectl config set-context --current --namespace=production
+
+---
+# kubectl commands with namespaces
+# kubectl get pods -n production              # Get pods in specific namespace
+# kubectl get pods -A                         # Get pods from all namespaces
+# kubectl apply -f deployment.yaml -n staging # Apply to specific namespace
+# kubectl delete deployment myapp -n production

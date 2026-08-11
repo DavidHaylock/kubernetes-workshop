@@ -1,0 +1,166 @@
+# EXAMPLE: Resource Requests and Limits
+# Control CPU and memory allocation
+# Requests: guaranteed resources, Limits: max resources
+
+---
+# Pod with no resources specified
+# Not recommended - pod can use unlimited resources!
+apiVersion: v1
+kind: Pod
+metadata:
+  name: greedy-app
+spec:
+  containers:
+  - name: app
+    image: nginx:alpine
+
+---
+# Pod with requests only
+# Scheduler looks for node with available requested resources
+apiVersion: v1
+kind: Pod
+metadata:
+  name: small-app
+spec:
+  containers:
+  - name: app
+    image: nginx:alpine
+    resources:
+      requests:
+        cpu: "100m"        # 0.1 of a CPU core
+        memory: "128Mi"    # 128 megabytes
+
+---
+# Pod with requests and limits
+# Requests for scheduling, limits for containment
+apiVersion: v1
+kind: Pod
+metadata:
+  name: balanced-app
+spec:
+  containers:
+  - name: app
+    image: nginx:alpine
+    resources:
+      requests:
+        cpu: "250m"        # Guaranteed 0.25 cores
+        memory: "256Mi"    # Guaranteed 256 MB
+      limits:
+        cpu: "1000m"       # Max 1 core (can't exceed)
+        memory: "1Gi"      # Max 1 GB (killed if exceeded)
+
+---
+# Deployment with different resource classes
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: multi-tier-app
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+        tier: frontend
+    spec:
+      containers:
+      - name: web
+        image: nginx:latest
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "64Mi"
+          limits:
+            cpu: "500m"
+            memory: "256Mi"
+
+---
+# Resource-intensive application
+# NOTE: requests 2 CPU / 4Gi — on a small local cluster (minikube, k3s in
+# Docker, etc.) this may stay Pending with "Insufficient cpu"/"Insufficient
+# memory" if the node doesn't have that much allocatable capacity. That's the
+# scheduler doing its job, not a broken example — `kubectl describe pod
+# data-processor` will show exactly why.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: data-processor
+spec:
+  containers:
+  - name: processor
+    image: nginx:alpine
+    resources:
+      requests:
+        cpu: "2"           # 2 full cores
+        memory: "4Gi"      # 4 gigabytes
+      limits:
+        cpu: "4"           # Max 4 cores
+        memory: "8Gi"      # Max 8 GB
+
+---
+# Multiple containers in one pod - each needs resources
+apiVersion: v1
+kind: Pod
+metadata:
+  name: multi-container-app
+spec:
+  containers:
+  - name: app
+    image: nginx:alpine
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "128Mi"
+      limits:
+        cpu: "500m"
+        memory: "512Mi"
+
+  - name: sidecar
+    image: busybox:1.35
+    command: ["sleep", "3600"]
+    resources:
+      requests:
+        cpu: "50m"
+        memory: "64Mi"
+      limits:
+        cpu: "200m"
+        memory: "256Mi"
+
+---
+# CPU units:
+# "1" or "1000m"        - 1 full CPU core
+# "0.5" or "500m"       - Half a CPU core (500 millicores)
+# "250m"                - Quarter a CPU core
+# "100m"                - One tenth of a CPU core
+#
+# Memory units:
+# "128Mi"               - 128 mebibytes (binary, Kubernetes standard)
+# "128M"                - 128 megabytes (decimal)
+# "1Gi"                 - 1 gibibyte
+# "1G"                  - 1 gigabyte
+
+---
+# Quality of Service (QoS) Classes:
+#
+# 1. Guaranteed (highest priority)
+#    - Every container has requests = limits
+#    - Guaranteed not to be evicted
+#    - Highest priority for resources
+#
+# 2. Burstable (medium priority)
+#    - Container has requests but limits > requests
+#    - Can be evicted if node is under pressure
+#
+# 3. BestEffort (lowest priority)
+#    - No requests or limits specified
+#    - First to be evicted when node is under pressure
+
+---
+# kubectl commands for resources:
+# kubectl describe pod <pod-name>  # See allocated resources
+# kubectl top nodes                # See node resource usage
+# kubectl top pods                 # See pod resource usage
+# kubectl set resources deployment myapp --requests=cpu=100m,memory=128Mi

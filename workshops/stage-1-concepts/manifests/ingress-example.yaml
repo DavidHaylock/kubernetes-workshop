@@ -1,0 +1,176 @@
+# EXAMPLES: Ingress resources (HTTP routing)
+# Ingress routes HTTP/HTTPS traffic to Services
+# Requires an Ingress Controller (e.g., nginx-ingress)
+
+---
+# 1. Simple Ingress: Single service
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: simple-ingress
+  annotations:
+    # Some ingress controllers use annotations for additional config
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  ingressClassName: nginx  # Must match your ingress controller
+  rules:
+  - host: myapp.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: my-app-service
+            port:
+              number: 80
+
+# Usage: curl http://myapp.example.com/
+
+---
+# 2. Path-based routing: Route different paths to different services
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: path-based-ingress
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: myapp.example.com
+    http:
+      paths:
+      - path: /api
+        pathType: Prefix
+        backend:
+          service:
+            name: api-service
+            port:
+              number: 8080
+
+      - path: /images
+        pathType: Prefix
+        backend:
+          service:
+            name: image-service
+            port:
+              number: 3000
+
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: frontend-service
+            port:
+              number: 80
+
+# Usage:
+# curl http://myapp.example.com/api        -> api-service:8080
+# curl http://myapp.example.com/images     -> image-service:3000
+# curl http://myapp.example.com/           -> frontend-service:80
+
+---
+# 3. Host-based routing: Different hosts to different services
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: host-based-ingress
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: api.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: api-service
+            port:
+              number: 8080
+
+  - host: www.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: frontend-service
+            port:
+              number: 80
+
+  - host: admin.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: admin-service
+            port:
+              number: 3000
+
+# Usage:
+# curl http://api.example.com          -> api-service
+# curl http://www.example.com          -> frontend-service
+# curl http://admin.example.com        -> admin-service
+
+---
+# 4. HTTPS Ingress with TLS certificate
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tls-ingress
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - myapp.example.com
+    secretName: tls-secret  # Secret containing cert and key
+
+  rules:
+  - host: myapp.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: my-app-service
+            port:
+              number: 80
+
+# To create TLS secret:
+# kubectl create secret tls tls-secret \
+#   --cert=path/to/cert.pem \
+#   --key=path/to/key.pem
+
+---
+# 5. Default backend (catch-all)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: default-backend-ingress
+spec:
+  ingressClassName: nginx
+  defaultBackend:
+    service:
+      name: default-service
+      port:
+        number: 80
+
+  rules:
+  - host: special.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: special-service
+            port:
+              number: 8080
+
+# Usage:
+# curl http://special.example.com       -> special-service
+# curl http://anything-else.example.com -> default-service

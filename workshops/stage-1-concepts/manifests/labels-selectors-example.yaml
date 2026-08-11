@@ -1,0 +1,72 @@
+# EXAMPLE: Labels and Selectors
+# Labels are key-value pairs that identify and select resources
+# They're used by Deployments, Services, and other controllers
+
+---
+# Pod with labels
+apiVersion: v1
+kind: Pod
+metadata:
+  name: frontend-web
+  labels:
+    app: web
+    tier: frontend
+    env: production
+    version: v1
+spec:
+  containers:
+  - name: web
+    image: nginx:latest
+    ports:
+    - containerPort: 80
+
+---
+# Service that selects pods by label
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-service
+spec:
+  type: ClusterIP
+  selector:
+    app: web           # Match pods with app=web label
+    tier: frontend     # Match pods with tier=frontend label
+  ports:
+  - protocol: TCP
+    port: 80
+    targetPort: 80
+
+---
+# Deployment that manages pods with labels
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-app
+  labels:
+    app: web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+      tier: frontend
+  template:
+    metadata:
+      labels:
+        app: web
+        tier: frontend
+        env: production
+        version: v1
+    spec:
+      containers:
+      - name: web
+        image: nginx:latest
+        ports:
+        - containerPort: 80
+
+---
+# Label selector examples for kubectl
+# kubectl get pods -l app=web                    # Select by single label
+# kubectl get pods -l app=web,tier=frontend      # Select by multiple labels
+# kubectl get pods -l "env in (production,staging)"  # Select by value in set
+# kubectl get pods -l "env!=development"         # Exclude by label
