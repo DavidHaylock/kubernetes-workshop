@@ -88,12 +88,6 @@ k8s-create-namespace:
 run-pod:
 	@kubectl --kubeconfig $(K8S_KUBECONFIG) run weather-api --image=$(API_ECR_IMAGE) -n workspace --restart=Never
 
-# Backup for run-pod: pulls nginx from Docker Hub instead of the local ECR
-# emulator, so it still works if Floci's ECR/registry mirror is broken.
-# Uses the same pod name so delete-pod/describe-pod/logs-pod work on it too.
-run-pod-nginx:
-	@kubectl --kubeconfig $(K8S_KUBECONFIG) run nginx --image=nginx:latest -n workspace --restart=Never
-
 delete-pod:
 	@kubectl --kubeconfig $(K8S_KUBECONFIG) delete pod weather-api -n workspace
 
@@ -117,3 +111,37 @@ delete-deployment:
 
 delete-service:
 	@kubectl --kubeconfig $(K8S_KUBECONFIG) delete service weather-api -n workspace
+
+# Backup for run-pod: pulls nginx from Docker Hub instead of the local ECR
+# emulator, so it still works if Floci's ECR/registry mirror is broken.
+# Uses the same pod name so delete-pod/describe-pod/logs-pod work on it too.
+run-pod-nginx:
+	@kubectl --kubeconfig $(K8S_KUBECONFIG) run nginx --image=nginx:latest -n workspace --restart=Never
+
+delete-pod-nginx:
+	@kubectl --kubeconfig $(K8S_KUBECONFIG) delete pod nginx -n workspace
+
+describe-pod-nginx:
+	@kubectl --kubeconfig $(K8S_KUBECONFIG) describe pod nginx -n workspace
+
+logs-pod-nginx:
+	@kubectl --kubeconfig $(K8S_KUBECONFIG) logs pod/nginx -n workspace
+
+create-deployment-nginx:
+	@kubectl --kubeconfig $(K8S_KUBECONFIG) create deployment nginx --image=nginx:latest -n workspace
+
+expose-deployment-nginx:
+	@kubectl --kubeconfig $(K8S_KUBECONFIG) expose deployment nginx --port=8000 --target-port=80 -n workspace
+
+open-nginx:
+	@$(INFO) "Port-forwarding nginx to http://localhost:8000 (Ctrl+C to stop)"
+	@kubectl --kubeconfig $(K8S_KUBECONFIG) port-forward pod/nginx-7c5d8bf9f7-5nkks -n workspace 8000:80
+
+logs-deployment-nginx:
+	@kubectl --kubeconfig $(K8S_KUBECONFIG) logs deployment/nginx -n workspace
+
+delete-deployment-nginx:
+	@kubectl --kubeconfig $(K8S_KUBECONFIG) delete deployment nginx -n workspace
+
+delete-service-nginx:
+	@kubectl --kubeconfig $(K8S_KUBECONFIG) delete service nginx -n workspace

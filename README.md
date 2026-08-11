@@ -8,8 +8,6 @@ This is a Kubernetes training/workshop repository, not a single application. It 
 - `presentations/stage-1-concepts/` — a single self-contained slide-deck HTML file plus companion speaker notes in Markdown.
 - `applications/api/` — an early-stage FastAPI service scaffold. It has its own separate, uninitialized git repo (`applications/api/.git`, no commits, no remote) — it is not part of the top-level repo's history and should be treated as an independent project when making commits.
 
-The repository root itself is **not** a git repository. Only `applications/api` is (and even that has no commits yet). Don't assume top-level git operations will work.
-
 `.tool-versions` (asdf-style) pins the expected toolchain: python 3.12.0, kubectl 1.32.0, skaffold 2.23.0, minikube 1.35.0, helm 3.16.2, terraform 1.8.0, awscli 2.13.9, jq 1.7.1.
 
 ## The local "EKS" workflow (workshops/stage-1-concepts)
