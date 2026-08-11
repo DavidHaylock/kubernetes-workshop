@@ -9,3 +9,9 @@ services:
       - ./data:/app/data
     environment:
       FLOCI_STORAGE_MODE: hybrid
+      # *.localhost subdomain URIs aren't reliably auto-trusted as insecure by
+      # every docker daemon (e.g. Docker Desktop's VM-based engine only
+      # special-cases literal "localhost", not resolved *.localhost
+      # subdomains), so use the path-style ECR URI instead: no daemon config
+      # needed on any machine. See https://floci.io/floci/services/ecr/
+      FLOCI_SERVICES_ECR_URI_STYLE: path

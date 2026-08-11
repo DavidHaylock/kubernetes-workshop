@@ -19,8 +19,7 @@ The Makefile in `workshops/stage-1-concepts/` drives a local demo cluster:
 - `make run-floci` — starts the FLOCI container (from the sibling `docker-compose.yaml` one level up) which emulates AWS APIs locally on `http://localhost:4566`, backed by a real k3s container.
 - `make k8s-apply` — `terraform init` + `apply` against `terraform/`, targeting FLOCI's emulated AWS endpoint (credentials are dummy `test`/`test`, region `us-east-1`, all exported by the Makefile). Then runs `aws eks update-kubeconfig` to write a kubeconfig to `terraform/kubeconfig`.
 - `make k8s-status` — shows cluster resources via that kubeconfig, plus the underlying docker container backing the cluster.
-- `make k8s-scale-out` / `make k8s-scale-in` — scale the `nginx-demo` Deployment up/down.
-- `make k8s-open` — port-forwards `nginx-demo` service to `localhost:8080`.
+- `make k8s-open` — port-forwards `api` service to `localhost:8080`.
 - `make k8s-destroy` — `terraform destroy` and removes the local kubeconfig.
 
 Terraform layering: `terraform/*.tf` defines the AWS EKS cluster + IAM role + a `kubernetes` provider that authenticates against it via SigV4/STS token exchange (mirroring real `aws eks get-token` behavior), even though it's actually talking to FLOCI's k3s backend. Variables are layered across `envs/shared.tfvars` → `envs/dev/vars.tfvars` → `envs/dev/us-east-1/vars.tfvars` (module_name, environment, region respectively) — all three `-var-file` flags are required together, as wired in the Makefile's `K8S_VAR_FILES`.

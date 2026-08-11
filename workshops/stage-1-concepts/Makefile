@@ -25,11 +25,15 @@ API_IMAGE := api:latest
 
 # FLOCI's k3s node mirrors this exact registry host to its emulated ECR
 # (see terraform/provider.tf and the node's /etc/rancher/k3s/registries.yaml),
-# and *.localhost resolves to loopback, so pushing here from the host and
-# pulling it from inside the cluster both hit the same registry.
-ECR_REGISTRY := 000000000000.dkr.ecr.$(AWS_DEFAULT_REGION).localhost:5100
+# so pushing here from the host and pulling it from inside the cluster both
+# hit the same registry. Path-style URI (FLOCI_SERVICES_ECR_URI_STYLE=path in
+# docker-compose.yaml) is used instead of the *.localhost subdomain form
+# because not every docker daemon auto-trusts resolved *.localhost hostnames
+# as insecure — bare "localhost" is always trusted, no daemon config needed.
+ECR_ACCOUNT := 000000000000
+ECR_REGISTRY := localhost:5100
 ECR_REPO := api
-API_ECR_IMAGE := $(ECR_REGISTRY)/$(ECR_REPO):latest
+API_ECR_IMAGE := $(ECR_REGISTRY)/$(ECR_ACCOUNT)/$(AWS_DEFAULT_REGION)/$(ECR_REPO):latest
 
 api-build:
 	@$(INFO) "Building $(API_IMAGE) from $(API_DIR)"
@@ -65,10 +69,6 @@ k8s-status:
 		sleep 2; \
 	done
 
-k8s-open:
-	@$(INFO) "Port-forwarding nginx-demo to http://localhost:8080 (Ctrl+C to stop)"
-	@kubectl --kubeconfig $(K8S_KUBECONFIG) port-forward svc/nginx-demo 8080:80
-
 k8s-open-api:
 	@$(INFO) "Port-forwarding weather-api to http://localhost:8000 (Ctrl+C to stop)"
 	@kubectl --kubeconfig $(K8S_KUBECONFIG) port-forward pod/weather-api -n workspace 8000:8000
@@ -86,7 +86,7 @@ k8s-create-namespace:
 	@kubectl --kubeconfig $(K8S_KUBECONFIG) create namespace workspace
 
 run-pod:
-	@kubectl --kubeconfig $(K8S_KUBECONFIG) run weather-api --image=000000000000.dkr.ecr.us-east-1.localhost:5100/api:latest -n workspace --restart=Never
+	@kubectl --kubeconfig $(K8S_KUBECONFIG) run weather-api --image=$(API_ECR_IMAGE) -n workspace --restart=Never
 
 delete-pod:
 	@kubectl --kubeconfig $(K8S_KUBECONFIG) delete pod weather-api -n workspace
@@ -98,7 +98,7 @@ logs-pod:
 	@kubectl --kubeconfig $(K8S_KUBECONFIG) logs pod/weather-api -n workspace
 
 create-deployment:
-	@kubectl --kubeconfig $(K8S_KUBECONFIG) create deployment weather-api --image=000000000000.dkr.ecr.us-east-1.localhost:5100/api:latest -n workspace
+	@kubectl --kubeconfig $(K8S_KUBECONFIG) create deployment weather-api --image=$(API_ECR_IMAGE) -n workspace
 
 expose-deployment:
 	@kubectl --kubeconfig $(K8S_KUBECONFIG) expose deployment weather-api --port=8000 --target-port=8000 -n workspace
