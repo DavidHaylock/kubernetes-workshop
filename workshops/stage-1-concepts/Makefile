@@ -88,6 +88,12 @@ k8s-create-namespace:
 run-pod:
 	@kubectl --kubeconfig $(K8S_KUBECONFIG) run weather-api --image=$(API_ECR_IMAGE) -n workspace --restart=Never
 
+# Backup for run-pod: pulls nginx from Docker Hub instead of the local ECR
+# emulator, so it still works if Floci's ECR/registry mirror is broken.
+# Uses the same pod name so delete-pod/describe-pod/logs-pod work on it too.
+run-pod-nginx:
+	@kubectl --kubeconfig $(K8S_KUBECONFIG) run nginx --image=nginx:latest -n workspace --restart=Never
+
 delete-pod:
 	@kubectl --kubeconfig $(K8S_KUBECONFIG) delete pod weather-api -n workspace
 
