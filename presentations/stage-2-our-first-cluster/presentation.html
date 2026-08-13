@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Our First Cluster Workshop</title>
+  <style>
+    :root {
+      --color-bg: #F8F9FB;
+      --color-bg-secondary: #F0F4F8;
+      --color-text-primary: #111827;
+      --color-text-secondary: #6B7280;
+      --color-text-tertiary: #9CA3AF;
+      --color-accent: #2563EB;
+      --color-accent-light: #DBEAFE;
+      --color-accent-dark: #1E40AF;
+      --color-secondary: #F97316;
+      --color-secondary-light: #FEE2E2;
+      --color-border: #E5E7EB;
+      --color-code-bg: #EFF6FF;
+
+      --font-family-display: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-family-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-family-code: "Monaco", "Menlo", "Courier New", monospace;
+
+      --font-size-xs: 0.75rem;
+      --font-size-sm: 0.875rem;
+      --font-size-base: 1rem;
+      --font-size-lg: 1.125rem;
+      --font-size-xl: 1.5rem;
+      --font-size-2xl: 2rem;
+      --font-size-3xl: 2.5rem;
+      --font-size-4xl: 3.5rem;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --color-bg: #0F1419;
+        --color-bg-secondary: #1A1F2E;
+        --color-text-primary: #F3F4F6;
+        --color-text-secondary: #D1D5DB;
+        --color-text-tertiary: #9CA3AF;
+        --color-accent: #60A5FA;
+        --color-accent-light: #1E3A8A;
+        --color-accent-dark: #93C5FD;
+        --color-secondary: #FB923C;
+        --color-secondary-light: #7C2D12;
+        --color-border: #374151;
+        --color-code-bg: #1E3A8A;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --color-bg: #0F1419;
+      --color-bg-secondary: #1A1F2E;
+      --color-text-primary: #F3F4F6;
+      --color-text-secondary: #D1D5DB;
+      --color-text-tertiary: #9CA3AF;
+      --color-accent: #60A5FA;
+      --color-accent-light: #1E3A8A;
+      --color-accent-dark: #93C5FD;
+      --color-secondary: #FB923C;
+      --color-secondary-light: #7C2D12;
+      --color-border: #374151;
+      --color-code-bg: #1E3A8A;
+    }
+
+    :root[data-theme="light"] {
+      --color-bg: #F8F9FB;
+      --color-bg-secondary: #F0F4F8;
+      --color-text-primary: #111827;
+      --color-text-secondary: #6B7280;
+      --color-text-tertiary: #9CA3AF;
+      --color-accent: #2563EB;
+      --color-accent-light: #DBEAFE;
+      --color-accent-dark: #1E40AF;
+      --color-secondary: #F97316;
+      --color-secondary-light: #FEE2E2;
+      --color-border: #E5E7EB;
+      --color-code-bg: #EFF6FF;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      font-family: var(--font-family-body);
+      background-color: var(--color-bg);
+      color: var(--color-text-primary);
+      transition: background-color 0.3s ease, color 0.3s ease;
+      overflow: hidden;
+      scrollbar-gutter: stable;
+    }
+
+    .container {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+      position: relative;
+    }
+    pre {
+      font-size: var(--font-size-xs);
+    }
+    .slide {
+      display: none;
+      flex: 1;
+      padding: 20rem 6rem 6rem;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    .slide.active {
+      display: block;
+      opacity: 1;
+    }
+
+    .slide-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 4rem 6rem 2rem;
+      background: linear-gradient(180deg, var(--color-bg) 0%, var(--color-bg) 80%, transparent 100%);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .slide-label {
+      font-size: var(--font-size-xs);
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--color-accent);
+      line-height: 1.4;
+      height: 1.2rem;
+    }
+
+    .slide-title {
+      font-size: var(--font-size-3xl);
+      font-weight: 700;
+      line-height: 1.2;
+      text-wrap: balance;
+      color: var(--color-text-primary);
+      margin: 0;
+    }
+
+    .slide-subtitle {
+      font-size: var(--font-size-xl);
+      color: var(--color-text-secondary);
+      line-height: 1.5;
+      max-width: 800px;
+    }
+
+    .slide-content {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      max-width: 900px;
+    }
+
+    .content-block {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .content-heading {
+      font-size: var(--font-size-2xl);
+      font-weight: 700;
+      text-wrap: balance;
+      color: var(--color-text-primary);
+    }
+
+    .content-text {
+      font-size: var(--font-size-lg);
+      line-height: 1.6;
+      color: var(--color-text-secondary);
+      max-width: 750px;
+      margin: 0;
+    }
+
+    .highlight-box {
+      background-color: var(--color-accent-light);
+      border-left: 4px solid var(--color-accent);
+      padding: 1.5rem;
+      border-radius: 4px;
+      font-size: var(--font-size-base);
+      color: var(--color-text-primary);
+    }
+
+    .highlight-box strong {
+      color: var(--color-accent-dark);
+    }
+
+    .code-block {
+      background-color: var(--color-code-bg);
+      border-radius: 4px;
+      overflow-x: auto;
+      border: 1px solid var(--color-border);
+    }
+
+    .code-block pre {
+      font-family: var(--font-family-code);
+      font-size: var(--font-size-xs);
+      line-height: 1.5;
+      color: var(--color-text-primary);
+      margin: 0;
+      padding: 1.5rem;
+      white-space: pre;
+      overflow-x: auto;
+    }
+
+    .code-block code {
+      font-family: var(--font-family-code);
+    }
+
+    .list-styled {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .list-item {
+      display: flex;
+      gap: 1rem;
+      align-items: flex-start;
+    }
+
+    .list-marker {
+      min-width: 1.5rem;
+      height: 1.5rem;
+      background-color: var(--color-accent);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: var(--font-size-xs);
+      font-weight: 700;
+      color: white;
+      flex-shrink: 0;
+      margin-top: 0.25rem;
+    }
+
+    .list-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .list-title {
+      font-weight: 700;
+      color: var(--color-text-primary);
+      font-size: var(--font-size-base);
+    }
+
+    .list-description {
+      font-size: var(--font-size-sm);
+      color: var(--color-text-secondary);
+      line-height: 1.5;
+    }
+
+    .three-column {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.5rem;
+      font-size: var(--font-size-sm);
+    }
+
+    .three-column .list-marker {
+      width: 2rem;
+      height: 2rem;
+      font-size: var(--font-size-xs);
+    }
+
+    .two-column {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      align-items: start;
+    }
+
+    .architecture-diagram {
+      background-color: var(--color-bg-secondary);
+      border: 1px solid var(--color-border);
+      border-radius: 4px;
+      overflow-x: auto;
+      margin: 1rem 0;
+    }
+
+    .architecture-diagram pre {
+      font-family: var(--font-family-code);
+      font-size: var(--font-size-sm);
+      line-height: 1.6;
+      color: var(--color-text-primary);
+      margin: 0;
+      padding: 2rem;
+      white-space: pre;
+      overflow-x: auto;
+    }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 2rem 6rem;
+      border-top: 1px solid var(--color-border);
+      background-color: var(--color-bg);
+      flex-shrink: 0;
+      min-height: 4.5rem;
+    }
+
+    .slide-counter {
+      font-size: var(--font-size-sm);
+      color: var(--color-text-tertiary);
+      min-width: 3rem;
+      line-height: 1.4;
+    }
+
+    .nav-buttons {
+      display: flex;
+      gap: 1rem;
+    }
+
+    .nav-btn {
+      background-color: var(--color-accent);
+      color: white;
+      border: none;
+      padding: 0.75rem 1.5rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: var(--font-size-sm);
+      font-weight: 700;
+      transition: all 0.2s ease;
+      line-height: 1.4;
+      min-height: 2.5rem;
+    }
+
+    .nav-btn:hover:not(:disabled) {
+      background-color: var(--color-accent-dark);
+      transform: translateY(-2px);
+    }
+
+    .nav-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .nav-btn.prev::before {
+      content: "← ";
+    }
+
+    .nav-btn.next::after {
+      content: " →";
+    }
+
+    .progress-bar {
+      flex: 1;
+      height: 4px;
+      background-color: var(--color-border);
+      margin: 0 2rem;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background-color: var(--color-accent);
+      transition: width 0.3s ease;
+    }
+
+    .theme-toggle {
+      background-color: transparent;
+      border: 1px solid var(--color-border);
+      color: var(--color-text-primary);
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: var(--font-size-base);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+    }
+
+    .theme-toggle:hover {
+      background-color: var(--color-accent-light);
+      border-color: var(--color-accent);
+    }
+
+    .controls {
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-block;
+      background-color: var(--color-secondary);
+      color: white;
+      padding: 0.25rem 0.75rem;
+      border-radius: 2px;
+      font-size: var(--font-size-xs);
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+
+    .inline-code {
+      background: var(--color-code-bg);
+      padding: 0.25rem 0.5rem;
+      border-radius: 2px;
+      font-family: var(--font-family-code);
+    }
+
+    @media (max-width: 1024px) {
+      .slide {
+        padding: 16rem 3rem 6rem;
+      }
+
+      .slide-header {
+        padding: 2rem 3rem 1.5rem;
+      }
+
+      .footer {
+        padding: 1.5rem 3rem;
+      }
+
+      .slide-title {
+        font-size: var(--font-size-2xl);
+      }
+
+      .two-column, .three-column {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .slide {
+        padding: 14rem 1.5rem 6rem;
+      }
+
+      .slide-header {
+        padding: 1.5rem 1.5rem 1rem;
+      }
+
+      .footer {
+        padding: 1rem 1.5rem;
+        gap: 1rem;
+      }
+
+      .slide-title {
+        font-size: var(--font-size-xl);
+      }
+
+      .slide-subtitle {
+        font-size: var(--font-size-base);
+      }
+
+      .content-text {
+        font-size: var(--font-size-base);
+      }
+
+      .nav-btn {
+        padding: 0.5rem 1rem;
+        font-size: var(--font-size-xs);
+      }
+
+      .slide-counter {
+        font-size: var(--font-size-xs);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Slide 1: Title -->
+    <div class="slide active">
+      <div class="slide-header">
+        <div>
+          <div class="slide-label">Kubernetes Workshop &middot; Stage 2</div>
+          <h1 class="slide-title">Our First Cluster</h1>
+        </div>
+        <p class="slide-subtitle">Operating a real FastAPI + Redis app on a real local cluster — breaking it on purpose, watching Kubernetes heal it, and diagnosing failures the way you actually would.</p>
+      </div>
+    </div>
+
+    <!-- Slide 2: From Concepts to Operations -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Stage 2</div>
+        <h2 class="slide-title">From Concepts to Operations</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text"><code class="inline-code">stage-1-concepts</code> taught Kubernetes objects in isolation — one heavily-commented manifest per concept, applied against a disposable local "EKS" (FLOCI + Terraform + k3s). Nobody operated anything for more than a few minutes.</p>
+        <p class="content-text">This stage is different. We stand up a real local cluster (<strong>minikube</strong>) and run one small real application on it — a FastAPI weather service backed by a Redis cache, plus a CronJob — then spend most of the time <em>operating</em> it.</p>
+        <div class="highlight-box">
+          <strong>The goal isn't</strong> "can you write a Deployment YAML." <strong>It's</strong> "do you trust what happens when a pod dies, a rollout stalls, or a dependency goes down."
+        </div>
+        <p class="content-text" style="font-size: var(--font-size-sm);">Everything here is driven by the <code class="inline-code">Makefile</code> in this directory — you shouldn't need to remember raw <code class="inline-code">kubectl</code>/<code class="inline-code">minikube</code> invocations, though the demo targets print the commands they run so you can see exactly what's happening underneath.</p>
+      </div>
+    </div>
+
+    <!-- Slide 3: Architecture Diagram -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">What We're Running</div>
+        <h2 class="slide-title">One Small App, End to End</h2>
+      </div>
+      <div class="slide-content">
+        <div class="architecture-diagram">
+          <pre>                      ┌──────────────────┐
+browser/curl ───────▶│  Ingress (nginx)  │
+                      └─────────┬────────┘
+                                │ Host: api.andage.local
+                                ▼
+                      ┌──────────────────┐        ┌──────────────────┐
+                      │   api Service    │───────▶│  api Deployment   │
+                      │  (ClusterIP :80) │        │  (FastAPI, :8000) │
+                      └──────────────────┘        └────────┬──────────┘
+                                                            │
+                                    ┌───────────────────────┼───────────────────────┐
+                                    ▼                                               ▼
+                          ┌──────────────────┐                         ┌───────────────────────┐
+                          │  redis Service    │◀────cache-aside────────│  Open-Meteo (public,   │
+                          │ (ClusterIP :6379) │    GET/SET, 5m TTL     │  no auth, 3rd party)   │
+                          └────────┬───────────┘                        └───────────────────────┘
+                                   ▼
+                          ┌──────────────────┐
+                          │  redis Deployment │
+                          │ (maxmemory 2mb,   │
+                          │  allkeys-lru)     │
+                          └──────────────────┘
+
+                      ┌───────────────────────┐
+                      │ weather-report CronJob │──────▶ api Service (same as above)
+                      │  (Python, renders PDF) │
+                      └───────────┬────────────┘
+                                  ▼
+                      ┌───────────────────────┐  make report-fetch   ┌──────────────────┐
+                      │  report-output PVC     │╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌▶│ your Mac           │
+                      │ (survives the Job pod) │                     │ (./reports/*.pdf) │
+                      └───────────────────────┘                     └──────────────────┘</pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 4: Four Pieces -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">What We're Running</div>
+        <h2 class="slide-title">Four Pieces, One Small App</h2>
+      </div>
+      <div class="slide-content">
+        <div class="list-styled">
+          <div class="list-item">
+            <div class="list-marker">1</div>
+            <div class="list-content">
+              <div class="list-title">api — FastAPI weather service</div>
+              <div class="list-description"><code class="inline-code">applications/api/main.py</code>. Serves <code class="inline-code">/health</code>, <code class="inline-code">/ready</code>, <code class="inline-code">/locations</code>, <code class="inline-code">/weather/{location}</code>, and <code class="inline-code">/</code>. Checks Redis before calling the third-party Open-Meteo API and caches the result for 5 minutes.</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">2</div>
+            <div class="list-content">
+              <div class="list-title">redis — pure cache, no persistence</div>
+              <div class="list-description">Started with <code class="inline-code">--save "" --appendonly no</code>, capped at 2MB with <code class="inline-code">allkeys-lru</code> eviction. Nothing here needs to survive a restart.</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">3</div>
+            <div class="list-content">
+              <div class="list-title">weather-report — a CronJob</div>
+              <div class="list-description"><code class="inline-code">applications/report/main.py</code>. Calls the api Service (<code class="inline-code">GET /locations</code>, then <code class="inline-code">GET /weather/{location}</code> per location) and renders a timestamped PDF with <code class="inline-code">fpdf2</code>. A location that fails renders as <code class="inline-code">unavailable - &lt;reason&gt;</code> and the report continues.</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">4</div>
+            <div class="list-content">
+              <div class="list-title">report-output — the only stateful object</div>
+              <div class="list-description">A <code class="inline-code">PersistentVolumeClaim</code> the CronJob writes PDFs to, so they survive the Job pod being reaped by <code class="inline-code">ttlSecondsAfterFinished</code>. Pull its contents to your Mac with <code class="inline-code">make report-fetch</code>.</div>
+            </div>
+          </div>
+        </div>
+        <div class="highlight-box" style="margin-top: 0.5rem;">
+          Config is injected via <code class="inline-code">ConfigMap</code>s (<code class="inline-code">api-config</code>, <code class="inline-code">report-config</code>) mounted as env vars — not baked into the image — so behavior changes without a rebuild. One catch: env vars are only read on pod restart, not hot-reloaded (more on that later).
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 5: Prerequisites -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Before You Start</div>
+        <h2 class="slide-title">Prerequisites</h2>
+      </div>
+      <div class="slide-content">
+        <div class="list-styled">
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">Docker Desktop</div>
+              <div class="list-description">Container runtime for minikube's <code class="inline-code">docker</code> driver</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">minikube 1.35.0</div>
+              <div class="list-description">The local cluster itself</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">kubectl 1.32.0</div>
+              <div class="list-description">Talking to it (within a version or two is fine)</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">jq 1.7.1</div>
+              <div class="list-description">Makes demo output easier to read; not required</div>
+            </div>
+          </div>
+        </div>
+        <div class="highlight-box">
+          Versions are asdf-pinned at the repo root (<code class="inline-code">.tool-versions</code>) — <code class="inline-code">asdf install</code> picks up everything. <strong>No AWS account, Terraform, or cloud credentials needed</strong> for this stage; the <code class="inline-code">AWS_*</code> exports in the Makefile are leftover plumbing shared with stage-1's convention and aren't exercised here.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 6: Quickstart -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Getting Started &middot; Step 1</div>
+        <h2 class="slide-title">Quickstart</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>cd workshops/stage-2-our-first-cluster
+
+make start-cluster      # minikube up, ingress addon enabled, namespace created
+make api-deploy         # builds the api image, loads it into the node, deploys
+                         # redis + the api ConfigMap/Deployment/Service/Ingress
+make cronjob-deploy     # builds the report image, loads it, deploys the report
+                         # PVC/ConfigMap and the weather-report CronJob
+
+make api-port-forward   # in a separate terminal — leave it running
+curl http://localhost:8000/weather/london
+
+make report-demo        # fires the report Job now, waits, pulls the PDFs down
+open reports/</code></pre>
+        </div>
+        <div class="highlight-box">
+          <code class="inline-code">make status</code> any time to see cluster/pod health. <code class="inline-code">make stop</code> shuts the cluster down without destroying it — there's no <code class="inline-code">destroy</code>/<code class="inline-code">delete</code> target on purpose. Ask before reaching for <code class="inline-code">minikube delete</code>; it wipes everything.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 7: The api service -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">The Application</div>
+        <h2 class="slide-title">api: FastAPI Weather Service</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text">A small FastAPI app (<code class="inline-code">applications/api/main.py</code>) with five routes — enough surface area to demonstrate real Kubernetes health-check and config wiring without the app itself being the point.</p>
+        <div class="list-styled">
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title"><code class="inline-code">GET /health</code></div>
+              <div class="list-description">Liveness probe target — "is the process alive"</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title"><code class="inline-code">GET /ready</code></div>
+              <div class="list-description">Readiness probe target — "should traffic route here"</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title"><code class="inline-code">GET /locations</code></div>
+              <div class="list-description">Lists the four hardcoded locations (london, paris, tokyo, sydney)</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title"><code class="inline-code">GET /weather/{location}</code></div>
+              <div class="list-description">The real logic — checks Redis, falls back to Open-Meteo, caches the result</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 8: Cache-aside pattern -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">The Application</div>
+        <h2 class="slide-title">Cache-Aside, With a Real Fallback</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>try:
+    cached = redis_client.get(cache_key)
+    if cached is not None:
+        payload = json.loads(cached)
+        payload["cache"] = "hit"
+        return payload
+except redis.exceptions.RedisError as e:
+    logger.warning("Redis GET failed for key %s: %s", cache_key, e)
+    cache_status = "unavailable"
+
+# ...miss or unavailable: fetch live from Open-Meteo, then try to
+# repopulate the cache. A failed SET only affects cache_status —
+# the response still returns 200 with live data either way.</code></pre>
+        </div>
+        <div class="highlight-box">
+          <strong>Three cache states, all valid:</strong> <code class="inline-code">"hit"</code> — served from Redis. <code class="inline-code">"miss"</code> — Redis reachable but empty, fetched live and cached. <code class="inline-code">"unavailable"</code> — Redis unreachable, fetched live anyway. The endpoint <em>never</em> fails because Redis is down; short socket timeouts (1s) and a disabled retry backoff keep that fallback fast, not just correct.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 9: api-deployment.yaml -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">The Manifests</div>
+        <h2 class="slide-title">api-deployment.yaml</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0        # never fewer than 1 pod serving traffic
+  template:
+    spec:
+      containers:
+      - name: api
+        envFrom:
+        - configMapRef: { name: api-config }
+        livenessProbe:
+          httpGet: { path: /health, port: 8000 }
+        readinessProbe:
+          httpGet: { path: /ready, port: 8000 }</code></pre>
+        </div>
+        <p class="content-text" style="font-size: var(--font-size-sm);"><code class="inline-code">maxUnavailable: 0</code> is what makes the rolling-update demo zero-downtime — Kubernetes must bring a new pod up and pass its readiness probe <em>before</em> it's allowed to remove an old one.</p>
+      </div>
+    </div>
+
+    <!-- Slide 10: Service + Ingress -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">The Manifests</div>
+        <h2 class="slide-title">api-service.yaml + api-ingress.yaml</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code># api-service.yaml
+spec:
+  type: ClusterIP
+  selector: { app: api }
+  ports:
+  - name: http
+    port: 80
+    targetPort: http          # named port, not a number — matches
+                               # "name: http" on the container port
+---
+# api-ingress.yaml
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: api.andage.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service: { name: api, port: { number: 80 } }</code></pre>
+        </div>
+        <p class="content-text" style="font-size: var(--font-size-sm);"><code class="inline-code">targetPort: http</code> resolves by name against the Deployment's <code class="inline-code">containerPort: 8000, name: http</code> — rename the container port and the Service keeps working without editing a number here.</p>
+      </div>
+    </div>
+
+    <!-- Slide 11: redis-deployment.yaml -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">The Manifests</div>
+        <h2 class="slide-title">redis-deployment.yaml</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>args:
+- redis-server
+- /usr/local/etc/redis/redis.conf
+- --save
+- ""                 # disable RDB snapshots
+- --appendonly
+- "no"                # disable the AOF log
+livenessProbe:
+  exec: { command: ["redis-cli", "ping"] }
+readinessProbe:
+  exec: { command: ["redis-cli", "ping"] }
+
+# redis-configmap.yaml → mounted as redis.conf:
+#   maxmemory 2mb
+#   maxmemory-policy allkeys-lru</code></pre>
+        </div>
+        <div class="highlight-box">
+          A <code class="inline-code">maxmemory</code> without a policy just makes Redis start rejecting writes once full, instead of evicting old entries. <code class="inline-code">allkeys-lru</code> is the right default for a pure cache — this is a deliberate config choice, not a default.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 12: cronjob.yaml -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">The Manifests</div>
+        <h2 class="slide-title">cronjob.yaml — weather-report</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>spec:
+  schedule: "0 9 * * 1"       # 9 AM every Monday
+  concurrencyPolicy: Forbid    # the PVC is ReadWriteOnce and every run
+                                # writes to it — two concurrent Jobs would
+                                # be two writers on one volume
+  startingDeadlineSeconds: 300 # skip a run rather than backlog it
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 300  # covers the whole Job incl. retries
+      backoffLimit: 2              # 3 attempts, comfortably inside 300s
+      ttlSecondsAfterFinished: 3600
+      template:
+        spec:
+          securityContext:
+            fsGroup: 1000           # lets the non-root process write to
+                                     # the PVC (see hardening, next)
+          containers:
+          - name: report
+            volumeMounts:
+            - { name: reports, mountPath: /reports }
+          volumes:
+          - name: reports
+            persistentVolumeClaim: { claimName: report-output }</code></pre>
+        </div>
+        <p class="content-text" style="font-size: var(--font-size-sm);"><code class="inline-code">concurrencyPolicy: Forbid</code> is load-bearing here, not just tidy — it's what keeps the report-output PVC to one writer at a time.</p>
+      </div>
+    </div>
+
+    <!-- Slide 13: Hardening -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Security</div>
+        <h2 class="slide-title">Hardening Baked Into Every Manifest</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text"><code class="inline-code">api-deployment.yaml</code>, <code class="inline-code">redis-deployment.yaml</code>, and <code class="inline-code">cronjob.yaml</code> all follow the same pattern — this is the template to copy for any new workload, not a one-off:</p>
+        <div class="list-styled">
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">runAsNonRoot + a fixed UID/GID</div>
+              <div class="list-description">Never runs as root inside the container</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">readOnlyRootFilesystem: true</div>
+              <div class="list-description">Requires an explicit <code class="inline-code">emptyDir</code> for anywhere the app writes — <code class="inline-code">/tmp</code> for api, <code class="inline-code">/data</code> for redis (even with persistence disabled)</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">allowPrivilegeEscalation: false, capabilities.drop: [ALL]</div>
+              <div class="list-description">No path to gaining more privilege than the container started with</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">automountServiceAccountToken: false</div>
+              <div class="list-description">None of the three talk to the Kubernetes API, so none get a token</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">•</div>
+            <div class="list-content">
+              <div class="list-title">fsGroup: 1000 (report only)</div>
+              <div class="list-description">What actually lets a non-root process write to the <code class="inline-code">report-output</code> PVC — <code class="inline-code">api</code>/<code class="inline-code">redis</code> don't need it since they only write to <code class="inline-code">emptyDir</code>, already owned by their own uid</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 14: Known gotchas -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Learned the Hard Way</div>
+        <h2 class="slide-title">Known Gotchas — Now Handled by the Makefile</h2>
+      </div>
+      <div class="slide-content">
+        <div class="list-styled">
+          <div class="list-item">
+            <div class="list-marker">1</div>
+            <div class="list-content">
+              <div class="list-title">Stale images after <code class="inline-code">minikube image load</code></div>
+              <div class="list-description">Loading by <code class="inline-code">name:tag</code> doesn't always refresh the node's cached digest, even with <code class="inline-code">--overwrite=true</code>. <code class="inline-code">api-image-load</code> goes through a tarball instead (<code class="inline-code">docker save</code> → <code class="inline-code">minikube image load</code>), which reliably picks up a new build.</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">2</div>
+            <div class="list-content">
+              <div class="list-title"><code class="inline-code">kubectl apply</code> alone won't restart pods</div>
+              <div class="list-description">The image tag never changes (<code class="inline-code">api:latest</code>), so nothing in the Deployment spec looks different — no rollout triggers. <code class="inline-code">api-deploy</code> and <code class="inline-code">demo-rolling-update</code> both explicitly <code class="inline-code">kubectl rollout restart</code>.</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">3</div>
+            <div class="list-content">
+              <div class="list-title">Ingress needs <code class="inline-code">minikube tunnel</code> on macOS</div>
+              <div class="list-description"><code class="inline-code">minikube ip</code> returns an address inside Docker Desktop's VM, not reachable from the host directly. <code class="inline-code">demo-ingress</code> sidesteps this with a direct port-forward to the ingress controller.</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">4</div>
+            <div class="list-content">
+              <div class="list-title">You can't <code class="inline-code">kubectl cp</code>/<code class="inline-code">exec</code> into a completed Job pod</div>
+              <div class="list-description">A Job's pod is <code class="inline-code">Completed</code> once it's done, and both need a <em>running</em> container. That's why the PDF goes to the <code class="inline-code">report-output</code> PVC, and why <code class="inline-code">report-fetch</code> spins up a separate short-lived reader pod instead.</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">5</div>
+            <div class="list-content">
+              <div class="list-title">CronJobs have no <code class="inline-code">rollout restart</code></div>
+              <div class="list-description">Unlike the <code class="inline-code">api</code> Deployment, there's nothing to restart — a rebuilt <code class="inline-code">report:latest</code> is picked up automatically by the <em>next</em> Job pod. Run <code class="inline-code">report-image-load</code> then <code class="inline-code">report-run-now</code> to see a change immediately.</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">6</div>
+            <div class="list-content">
+              <div class="list-title">PDFs survive <code class="inline-code">ttlSecondsAfterFinished</code> — and accumulate</div>
+              <div class="list-description">They live on the PVC, not the pod, so the Job pod being reaped doesn't touch them. <code class="inline-code">REPORT_RETENTION_COUNT</code> (default 10) prunes to the newest N on every run; <code class="inline-code">make report-purge</code> clears the volume entirely.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 15: Makefile targets -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Tooling</div>
+        <h2 class="slide-title">Everything Is a <code class="inline-code" style="font-size: inherit;">make</code> Target</h2>
+      </div>
+      <div class="slide-content">
+        <div class="three-column">
+          <div class="content-block">
+            <div class="badge">Cluster lifecycle</div>
+            <div class="list-styled" style="gap: 0.5rem; font-size: var(--font-size-sm);">
+              <div><code class="inline-code">start-cluster</code> <em>(Step 1)</em> — minikube up, ingress addon, namespace</div>
+              <div><code class="inline-code">tunnel</code> — route macOS to the cluster (sudo, own terminal)</div>
+              <div><code class="inline-code">stop</code> — non-destructive shutdown</div>
+              <div><code class="inline-code">status</code> <em>(Step 1)</em> — cluster/node/pod health</div>
+            </div>
+          </div>
+          <div class="content-block">
+            <div class="badge">Build & deploy</div>
+            <div class="list-styled" style="gap: 0.5rem; font-size: var(--font-size-sm);">
+              <div><code class="inline-code">api-image-load</code> — build + load into the node</div>
+              <div><code class="inline-code">api-deploy</code> <em>(Step 1)</em> — full api stack + forced rollout restart</div>
+              <div><code class="inline-code">report-image-load</code> — build + load into the node</div>
+              <div><code class="inline-code">cronjob-deploy</code> <em>(Step 1)</em> — report PVC/ConfigMap + CronJob</div>
+              <div><code class="inline-code">api-port-forward</code> <em>(Step 1)</em> — localhost:8000 → svc/api</div>
+            </div>
+          </div>
+          <div class="content-block">
+            <div class="badge">Reports</div>
+            <div class="list-styled" style="gap: 0.5rem; font-size: var(--font-size-sm);">
+              <div><code class="inline-code">report-run-now</code> <em>(Step 6b)</em> — fire a Job now, wait, print logs</div>
+              <div><code class="inline-code">report-fetch</code> <em>(Step 6a/6b)</em> — pull PDFs off the PVC to <code class="inline-code">./reports/</code></div>
+              <div><code class="inline-code">report-demo</code> <em>(Step 6b)</em> — run-now + fetch, one command</div>
+              <div><code class="inline-code">report-purge</code> — wipe PDFs from the PVC</div>
+            </div>
+          </div>
+        </div>
+        <div class="highlight-box" style="margin-top: 1rem;">
+          Demo targets are safe to re-run and non-destructive to manifests — they <code class="inline-code">kubectl patch</code>/<code class="inline-code">scale</code> live objects, never edit YAML, and each pairs with a <code class="inline-code">*-reset</code>/<code class="inline-code">*-fix-*</code> target to put things back.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 16: Interactive session intro -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Hands-On</div>
+        <h2 class="slide-title">Operating the Cluster</h2>
+      </div>
+      <div class="slide-content">
+        <p class="content-text">Cluster's up, <code class="inline-code">api-deploy</code> and <code class="inline-code">cronjob-deploy</code> are done. From here every slide is a live demo — break something, watch Kubernetes react, then look at what actually happened before resetting.</p>
+        <div class="three-column">
+          <div class="list-item">
+            <div class="list-marker">1</div>
+            <div class="list-content"><div class="list-title">Self-healing</div></div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">2</div>
+            <div class="list-content"><div class="list-title">Rolling updates</div></div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">3</div>
+            <div class="list-content"><div class="list-title">Diagnosing a stuck rollout</div></div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">4</div>
+            <div class="list-content"><div class="list-title">Ingress routing</div></div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">5a</div>
+            <div class="list-content"><div class="list-title">CronJob scheduling</div></div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">5b</div>
+            <div class="list-content"><div class="list-title">CronJob payload — the PDF</div></div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">6</div>
+            <div class="list-content"><div class="list-title">Config & restart semantics</div></div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">7</div>
+            <div class="list-content"><div class="list-title">Cache hit/miss</div></div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">8</div>
+            <div class="list-content"><div class="list-title">Graceful degradation</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 17: Demo 1 Self-healing -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Demo 1 · Self-Healing · Step 2</div>
+        <h2 class="slide-title">Delete a Pod, Watch It Come Back</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>make demo-self-heal
+# kubectl delete pod -n andage-dev -l app=api --wait=false
+# kubectl get pods -n andage-dev -l app=api -w</code></pre>
+        </div>
+        <div class="highlight-box">
+          Nobody restarts pods by hand. The ReplicaSet controller behind the Deployment is continuously reconciling desired replica count against actual — delete the pod, and within seconds a replacement is scheduled. Watch it happen live rather than take it on faith.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 18: Demo 2 Rolling update -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Demo 2 · Rolling Updates · Step 3</div>
+        <h2 class="slide-title">Zero-Downtime Rollout</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code># edit applications/api/main.py first — change something visible
+make demo-rolling-update
+# kubectl rollout restart -n andage-dev deployment/api
+# kubectl rollout status -n andage-dev deployment/api --timeout=120s</code></pre>
+        </div>
+        <div class="highlight-box">
+          This is <code class="inline-code">maxSurge: 1, maxUnavailable: 0</code> from the Deployment spec made visible: a new pod comes up and must pass its readiness probe before the old one is removed. Keep curling the port-forward mid-rollout — it never returns an error.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 19: Demo 3 Break/fix probe -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Demo 3 · Diagnosing a Stuck Rollout · Step 4</div>
+        <h2 class="slide-title">Break the Readiness Probe, Then Actually Diagnose It</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>make demo-break-probe
+# patches readinessProbe path to /readyy (a 404) — rollout stalls safely,
+# old pod keeps serving traffic the whole time
+
+kubectl get pods -n andage-dev -l app=api
+kubectl describe pod -n andage-dev -l app=api
+kubectl logs -n andage-dev -l app=api
+
+make demo-fix-probe   # reverts the path to /ready</code></pre>
+        </div>
+        <div class="highlight-box">
+          The point isn't the fix — it's the habit. Read <code class="inline-code">describe pod</code>'s Events section before reaching for the reset target. This is the skill most workshops skip.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 20: Demo 4 Ingress -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Demo 4 · Ingress Routing · Step 5</div>
+        <h2 class="slide-title">Same App, Reached by Hostname</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>make demo-ingress   # own terminal — port-forwards localhost:8888
+                     # to the ingress-nginx controller
+
+curl -H 'Host: api.andage.local' http://localhost:8888/health</code></pre>
+        </div>
+        <div class="highlight-box">
+          Same L7 routing a real Ingress controller does in any cloud — the <code class="inline-code">Host</code> header is what selects the rule, not the URL path alone. For a real hostname in a browser you'd add <code class="inline-code">make tunnel</code> (sudo) plus an <code class="inline-code">/etc/hosts</code> entry; this demo sidesteps that for speed.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 21: Demo 5a CronJob scheduling -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Demo 5a · CronJob Scheduling · Step 6a</div>
+        <h2 class="slide-title">A Job Appears, Nobody Runs <code class="inline-code" style="font-size: inherit;">kubectl create job</code></h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>make demo-cronjob
+# patches schedule to */2 * * * * (was weekly) and watches
+# kubectl get jobs -n andage-dev -w until one appears
+
+make report-fetch          # pull down that scheduled run's PDF
+make demo-cronjob-reset    # restores the weekly schedule</code></pre>
+        </div>
+        <div class="highlight-box">
+          The CronJob controller creates a Job on schedule, the Job controller creates a Pod, the Pod runs to completion and exits — three controllers cooperating, none of it manual. This is the same reconciliation model from self-healing, applied to a schedule instead of a replica count.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 22: Demo 5b CronJob payload -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Demo 5b · CronJob Payload · Step 6b</div>
+        <h2 class="slide-title">The PDF, and What Happens When It Fails</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>make report-demo
+# report-run-now (fires a Job now, waits, prints logs)
+# + report-fetch (pulls every PDF off the PVC to ./reports/)
+open reports/   # four locations reported
+
+kubectl scale deployment/api -n andage-dev --replicas=0
+make report-run-now             # watch it fail cleanly, retry, fail
+kubectl scale deployment/api -n andage-dev --replicas=1</code></pre>
+        </div>
+        <div class="highlight-box">
+          The PDF is the point of the CronJob, not an afterthought — it's rendered by a separate <code class="inline-code">report</code> image that calls the <code class="inline-code">api</code> Service just like any other client. Scale <code class="inline-code">api</code> to zero and the Job fails cleanly, retries per <code class="inline-code">backoffLimit</code>, and never corrupts the PVC — <code class="inline-code">concurrencyPolicy: Forbid</code> is what keeps that PVC to one writer at a time.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 23: Demo 6 ConfigMap -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Demo 6 · Config Injection · Step 7</div>
+        <h2 class="slide-title">Env Vars Aren't Hot-Reloaded</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>make demo-configmap         # patches APP_ENV -> demo-live-edit
+curl http://localhost:8000/  # ...still shows the OLD value
+
+make demo-configmap-apply   # kubectl rollout restart — NOW it shows
+curl http://localhost:8000/  #     the new value
+
+make demo-configmap-reset   # restores defaults</code></pre>
+        </div>
+        <div class="highlight-box">
+          The gotcha, seen firsthand: a ConfigMap patch changes the object in the API server immediately, but a running container already has its environment set at process start. Nothing propagates until the pod restarts — <code class="inline-code">kubectl apply</code> on a ConfigMap is not the same as reconfiguring a live process.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 24: Demo 7 Cache hit/miss -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Demo 7 · Cache Hit/Miss · Step 8</div>
+        <h2 class="slide-title">Same Request, Twice</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>make demo-cache   # needs api-port-forward running
+# curl .../weather/london   -> "cache": "miss"  (first call)
+# curl .../weather/london   -> "cache": "hit"   (second call)</code></pre>
+        </div>
+        <div class="highlight-box">
+          The first call fetches live from Open-Meteo and writes the result to Redis with a 5-minute TTL; the second reads it straight back. Nothing about the api changed between calls — only what's sitting in the cache.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 25: Demo 8 Graceful degradation -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Demo 8 · Graceful Degradation · Step 8</div>
+        <h2 class="slide-title">Kill Redis, the API Still Works</h2>
+      </div>
+      <div class="slide-content">
+        <div class="code-block">
+          <pre><code>make demo-cache-outage
+# kubectl scale deployment/redis -n andage-dev --replicas=0
+# curl .../weather/london -> still 200 OK, "cache": "unavailable"
+
+make demo-cache-outage-reset   # scales redis back to 1</code></pre>
+        </div>
+        <div class="highlight-box">
+          This is the requirement the Redis integration was actually built against: <strong>a cache is an optimization, not a dependency.</strong> If it's down, the app degrades — it doesn't fail. Compare this to what would happen if <code class="inline-code">get_weather</code> let a <code class="inline-code">RedisError</code> propagate uncaught.
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 26: Key takeaways -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-label">Summary</div>
+        <h2 class="slide-title">Key Takeaways</h2>
+      </div>
+      <div class="slide-content">
+        <div class="list-styled">
+          <div class="list-item">
+            <div class="list-marker">✓</div>
+            <div class="list-content">
+              <div class="list-title">Reconciliation is real, not a slide</div>
+              <div class="list-description">You watched a ReplicaSet and a CronJob controller both correct actual state toward desired state, unprompted</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">✓</div>
+            <div class="list-content">
+              <div class="list-title">Probes are what "healthy" means to Kubernetes</div>
+              <div class="list-description">Not what the app thinks — a wrong probe path stalled a rollout even though the app itself was fine</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">✓</div>
+            <div class="list-content">
+              <div class="list-title">Services decouple you from the pod lifecycle</div>
+              <div class="list-description">The address in front of you never changed, no matter what happened to the pod behind it</div>
+            </div>
+          </div>
+          <div class="list-item">
+            <div class="list-marker">✓</div>
+            <div class="list-content">
+              <div class="list-title">Diagnosing beats resetting</div>
+              <div class="list-description"><code class="inline-code">describe</code> and <code class="inline-code">logs</code> before the fix target — that's the actual skill, not the YAML</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 27: Next steps -->
+    <div class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="slide-label">What's Next</div>
+          <h2 class="slide-title">You've Operated a Real Cluster</h2>
+        </div>
+        <p class="slide-subtitle">You've now seen self-healing, zero-downtime rollouts, probe-driven rollout gating, Ingress routing, CronJob scheduling and its PDF payload, config-restart semantics, and graceful degradation — all against a real minikube cluster, not a slide. <code class="inline-code">make status</code> to check in on it, <code class="inline-code">make stop</code> when you're done for the day.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <div class="slide-counter">
+      <span id="current-slide">1</span> / <span id="total-slides">27</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+    <div class="controls">
+      <button class="theme-toggle" id="theme-toggle" title="Toggle theme">🌙</button>
+      <nav class="nav-buttons">
+        <button class="nav-btn prev" id="prev-btn">Prev</button>
+        <button class="nav-btn next" id="next-btn">Next</button>
+      </nav>
+    </div>
+  </div>
+
+  <script>
+    let currentSlide = 0;
+    const slides = document.querySelectorAll('.slide');
+    const totalSlides = slides.length;
+
+    function showSlide(n) {
+      slides.forEach(slide => slide.classList.remove('active'));
+      slides[n].classList.add('active');
+
+      document.getElementById('current-slide').textContent = n + 1;
+      document.getElementById('progress-fill').style.width = ((n + 1) / totalSlides * 100) + '%';
+
+      document.getElementById('prev-btn').disabled = n === 0;
+      document.getElementById('next-btn').disabled = n === totalSlides - 1;
+    }
+
+    document.getElementById('prev-btn').addEventListener('click', () => {
+      if (currentSlide > 0) {
+        currentSlide--;
+        showSlide(currentSlide);
+      }
+    });
+
+    document.getElementById('next-btn').addEventListener('click', () => {
+      if (currentSlide < totalSlides - 1) {
+        currentSlide++;
+        showSlide(currentSlide);
+      }
+    });
+
+    // Keyboard navigation
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') document.getElementById('prev-btn').click();
+      if (e.key === 'ArrowRight') document.getElementById('next-btn').click();
+    });
+
+    // Theme toggle
+    const themeToggle = document.getElementById('theme-toggle');
+    const html = document.documentElement;
+
+    const savedTheme = localStorage.getItem('theme');
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const initialTheme = savedTheme || (prefersDark ? 'dark' : 'light');
+
+    html.setAttribute('data-theme', initialTheme);
+    updateThemeToggle(initialTheme);
+
+    themeToggle.addEventListener('click', () => {
+      const currentTheme = html.getAttribute('data-theme');
+      const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+      html.setAttribute('data-theme', newTheme);
+      localStorage.setItem('theme', newTheme);
+      updateThemeToggle(newTheme);
+    });
+
+    function updateThemeToggle(theme) {
+      themeToggle.textContent = theme === 'dark' ? '☀️' : '🌙';
+    }
+
+    // Initialize
+    showSlide(0);
+  </script>
+</body>
+</html>

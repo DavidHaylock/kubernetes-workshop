@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+  labels:
+    app: api
+    app.kubernetes.io/name: api
+    app.kubernetes.io/component: api
+data:
+  APP_ENV: "minikube"
+  WEATHER_API_TIMEOUT_SECONDS: "5"
+  REDIS_HOST: "redis"
+  REDIS_PORT: "6379"
+  CACHE_TTL_SECONDS: "300"

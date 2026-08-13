@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: report-config
+  labels:
+    app: report
+    app.kubernetes.io/name: weather-report
+    app.kubernetes.io/component: cronjob
+data:
+  APP_ENV: "minikube"
+  # in-cluster DNS: <service>.<namespace>.svc.cluster.local, short form works same-namespace
+  API_BASE_URL: "http://api"
+  REPORT_OUTPUT_DIR: "/reports"
+  REQUEST_TIMEOUT_SECONDS: "5"
+  REPORT_TITLE: "Andage Weather Report"
+  REPORT_RETENTION_COUNT: "10"

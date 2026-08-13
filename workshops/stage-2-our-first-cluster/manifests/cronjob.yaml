@@ -1,0 +1,98 @@
+# CronJob - weekly weather PDF report.
+# Calls the api Service (GET /locations, then GET /weather/{location} per
+# location), renders a PDF, and writes it to the report-output PVC so it
+# survives the Job pod being reaped by ttlSecondsAfterFinished.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: weather-report
+  labels:
+    app: report
+    app.kubernetes.io/name: weather-report
+    app.kubernetes.io/component: cronjob
+spec:
+  schedule: "0 9 * * 1"  # 9 AM every Monday
+  timeZone: "Etc/UTC"
+
+  # Don't start a new run if the previous one is still going. This is now
+  # load-bearing, not just tidy: the PVC is ReadWriteOnce and every run
+  # writes to it, so two concurrent Jobs would be two writers on one volume.
+  concurrencyPolicy: Forbid
+  # Skip a run rather than pile up backlogged jobs if the controller was down
+  startingDeadlineSeconds: 300
+
+  # Keep a short history for debugging without letting old Jobs pile up
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+
+  jobTemplate:
+    spec:
+      # Covers the whole Job including retries, not one pod. Worst case per
+      # attempt: 1 /locations + 4 /weather calls, each bounded by a 5s
+      # client timeout (REQUEST_TIMEOUT_SECONDS) with the api's own 5s
+      # Open-Meteo timeout behind it, ~50s, plus container start + PDF
+      # write. 3 attempts (backoffLimit: 2) plus backoff comfortably fits
+      # inside 300s without letting a hung pod run forever.
+      activeDeadlineSeconds: 300
+      backoffLimit: 2
+      # Clean up finished pods automatically. The PDF is unaffected - it
+      # lives on the PVC, not in the pod - that's the whole lesson.
+      ttlSecondsAfterFinished: 3600
+
+      template:
+        metadata:
+          labels:
+            app: report
+            app.kubernetes.io/name: weather-report
+            app.kubernetes.io/component: cronjob
+        spec:
+          automountServiceAccountToken: false
+
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000              # required so a non-root process can write to the provisioned PVC
+            fsGroupChangePolicy: OnRootMismatch
+            seccompProfile:
+              type: RuntimeDefault
+
+          containers:
+          - name: report
+            image: report:latest
+            imagePullPolicy: IfNotPresent
+
+            envFrom:
+            - configMapRef:
+                name: report-config
+
+            resources:
+              requests:
+                cpu: 100m
+                memory: 96Mi
+              limits:
+                # Generous on purpose - an OOMKilled Job is miserable to debug live on stage.
+                cpu: 500m
+                memory: 256Mi
+
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                - ALL
+
+            volumeMounts:
+            - name: reports
+              mountPath: /reports
+            - name: tmp
+              mountPath: /tmp
+
+          volumes:
+          - name: reports
+            persistentVolumeClaim:
+              claimName: report-output
+          - name: tmp
+            emptyDir: {}
+
+          restartPolicy: OnFailure

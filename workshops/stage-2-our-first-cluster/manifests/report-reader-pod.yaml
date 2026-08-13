@@ -1,0 +1,42 @@
+# This pod exists ONLY because you cannot kubectl exec / kubectl cp into a
+# completed Job pod ("cannot exec in a stopped state"). It is created and
+# destroyed by `make report-fetch` - it is not part of the running system.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: report-reader
+  labels:
+    app: report-reader
+    app.kubernetes.io/name: weather-report
+    app.kubernetes.io/component: tooling
+spec:
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  terminationGracePeriodSeconds: 0        # deleted immediately by report-fetch
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+  - name: reader
+    image: busybox:1.35                   # already on the node; provides the `tar` kubectl cp needs
+    imagePullPolicy: IfNotPresent
+    command: ["sleep", "3600"]
+    resources:
+      requests: { cpu: 10m, memory: 16Mi }
+      limits:   { cpu: 50m, memory: 32Mi }
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: [ALL]
+    volumeMounts:
+    - name: reports
+      mountPath: /reports                 # read-write so `make report-purge` can clear it too
+  volumes:
+  - name: reports
+    persistentVolumeClaim:
+      claimName: report-output

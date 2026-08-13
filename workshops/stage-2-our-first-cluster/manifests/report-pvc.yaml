@@ -1,0 +1,18 @@
+# The only stateful object in this stage. The weather-report CronJob writes
+# PDFs here so they outlive both the Job pod and ttlSecondsAfterFinished -
+# storage lifecycle is decoupled from pod lifecycle, which is the point.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: report-output
+  labels:
+    app: report
+    app.kubernetes.io/name: weather-report
+    app.kubernetes.io/component: storage
+spec:
+  accessModes:
+  - ReadWriteOnce            # single node; the CronJob pod and the reader pod co-schedule fine
+  storageClassName: standard # minikube's built-in hostPath dynamic provisioner
+  resources:
+    requests:
+      storage: 100Mi

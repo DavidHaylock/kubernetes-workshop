@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: redis-config
+  labels:
+    app: redis
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/component: cache
+data:
+  # maxmemory needs a policy or redis just starts rejecting writes once full
+  # instead of evicting old entries — allkeys-lru is the right default for a cache.
+  redis.conf: |
+    maxmemory 2mb
+    maxmemory-policy allkeys-lru

@@ -3,13 +3,20 @@ Simple weather service demonstrating Kubernetes concepts.
 Fetches weather for hardcoded locations and returns JSON.
 """
 
+import json
+import logging
 import os
 
+import redis
 import requests
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from redis.backoff import NoBackoff
+from redis.retry import Retry
 
-app = FastAPI(title="Weather Service", version="1.0.0")
+logger = logging.getLogger(__name__)
+
+app = FastAPI(title="Weather Service", version="1.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -41,11 +48,32 @@ def list_locations():
     """Return available locations."""
     return {"locations": list(LOCATIONS.keys()), "count": len(LOCATIONS)}
 
+WEATHER_API_TIMEOUT_SECONDS = int(os.getenv("WEATHER_API_TIMEOUT_SECONDS", "5"))
+
+REDIS_HOST = os.getenv("REDIS_HOST", "localhost")
+REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
+CACHE_TTL_SECONDS = int(os.getenv("CACHE_TTL_SECONDS", "300"))
+
+# Created once at import time so connections are reused across requests.
+# A missing/unreachable Redis is a valid runtime state (falls back to
+# fetching live weather each time), not a startup failure - the short
+# socket timeouts below are what make that fallback fail fast per-call.
+# retry=Retry(NoBackoff(), 0) disables redis-py's default connection retry
+# (which otherwise backs off up to ~1s per attempt across several attempts,
+# turning a "fail fast" per-call timeout into several seconds of delay).
+redis_client = redis.Redis(
+    host=REDIS_HOST,
+    port=REDIS_PORT,
+    socket_connect_timeout=1,
+    socket_timeout=1,
+    retry=Retry(NoBackoff(), 0),
+)
+
 @app.get("/weather/{location}")
 def get_weather(location: str):
     """
     Fetch weather for a location.
-    Uses Open-Meteo API (free, no auth required).
+    Uses Open-Meteo API (free, no auth required), cached in Redis.
     """
     location_lower = location.lower()
 
@@ -59,6 +87,18 @@ def get_weather(location: str):
         )
 
     loc_data = LOCATIONS[location_lower]
+    cache_key = f"weather:{location_lower}"
+
+    cache_status = "miss"
+    try:
+        cached = redis_client.get(cache_key)
+        if cached is not None:
+            payload = json.loads(cached)
+            payload["cache"] = "hit"
+            return payload
+    except redis.exceptions.RedisError as e:
+        logger.warning("Redis GET failed for key %s: %s", cache_key, e)
+        cache_status = "unavailable"
 
     try:
         url = (
@@ -67,13 +107,13 @@ def get_weather(location: str):
             f"&current=temperature_2m,weather_code,wind_speed_10m"
         )
 
-        response = requests.get(url, timeout=5)
+        response = requests.get(url, timeout=WEATHER_API_TIMEOUT_SECONDS)
         response.raise_for_status()
         weather_data = response.json()
 
         current = weather_data.get("current", {})
 
-        return {
+        payload = {
             "location": loc_data["name"],
             "coordinates": {
                 "latitude": loc_data["lat"],
@@ -88,6 +128,15 @@ def get_weather(location: str):
             "source": "Open-Meteo API",
         }
 
+        try:
+            redis_client.set(cache_key, json.dumps(payload), ex=CACHE_TTL_SECONDS)
+        except redis.exceptions.RedisError as e:
+            logger.warning("Redis SET failed for key %s: %s", cache_key, e)
+            cache_status = "unavailable"
+
+        payload["cache"] = cache_status
+        return payload
+
     except requests.exceptions.RequestException as e:
         raise HTTPException(
             status_code=500,
@@ -99,7 +148,9 @@ def index():
     """Root endpoint."""
     return {
         "name": "Weather Service",
-        "version": "1.0.0",
+        "version": "1.1.0",
+        "environment": os.getenv("APP_ENV", "unset"),
+        "weather_api_timeout_seconds": WEATHER_API_TIMEOUT_SECONDS,
         "endpoints": {
             "/health": "Health check",
             "/ready": "Readiness check",
