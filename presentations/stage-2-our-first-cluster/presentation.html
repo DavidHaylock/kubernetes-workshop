@@ -1072,8 +1072,8 @@ readinessProbe:
       <div class="slide-content">
         <div class="code-block">
           <pre><code>make demo-self-heal
-# kubectl delete pod -n andage-dev -l app=api --wait=false
-# kubectl get pods -n andage-dev -l app=api -w</code></pre>
+# kubectl delete pod -n our-first-cluster-dev -l app=api --wait=false
+# kubectl get pods -n our-first-cluster-dev -l app=api -w</code></pre>
         </div>
         <div class="highlight-box">
           Nobody restarts pods by hand. The ReplicaSet controller behind the Deployment is continuously reconciling desired replica count against actual — delete the pod, and within seconds a replacement is scheduled. Watch it happen live rather than take it on faith.
@@ -1091,11 +1091,11 @@ readinessProbe:
         <div class="code-block">
           <pre><code># edit applications/api/main.py first — change something visible
 make demo-rolling-update
-# kubectl rollout restart -n andage-dev deployment/api
-# kubectl rollout status -n andage-dev deployment/api --timeout=120s</code></pre>
+# kubectl rollout restart -n our-first-cluster-dev deployment/api
+# kubectl rollout status -n our-first-cluster-dev deployment/api --timeout=120s</code></pre>
         </div>
         <div class="highlight-box">
-          This is <code class="inline-code">maxSurge: 1, maxUnavailable: 0</code> from the Deployment spec made visible: a new pod comes up and must pass its readiness probe before the old one is removed. Keep curling the port-forward mid-rollout — it never returns an error.
+          This is <code class="inline-code">maxSurge: 1, maxUnavailable: 0</code> from the Deployment spec made visible: a new pod comes up and must pass its readiness probe before the old one is removed. Keep curling the port-forward mid-rollout — it never returns an error <em>while the old pod is still up</em>. It does drop the instant that old pod finally terminates — that's <code class="inline-code">port-forward</code> pinning to a pod, not a gap in the rollout. Ctrl+C and re-run <code class="inline-code">make api-port-forward</code> after.
         </div>
       </div>
     </div>
@@ -1112,9 +1112,9 @@ make demo-rolling-update
 # patches readinessProbe path to /readyy (a 404) — rollout stalls safely,
 # old pod keeps serving traffic the whole time
 
-kubectl get pods -n andage-dev -l app=api
-kubectl describe pod -n andage-dev -l app=api
-kubectl logs -n andage-dev -l app=api
+kubectl get pods -n our-first-cluster-dev -l app=api
+kubectl describe pod -n our-first-cluster-dev -l app=api
+kubectl logs -n our-first-cluster-dev -l app=api
 
 make demo-fix-probe   # reverts the path to /ready</code></pre>
         </div>
@@ -1153,7 +1153,7 @@ curl -H 'Host: api.andage.local' http://localhost:8888/health</code></pre>
         <div class="code-block">
           <pre><code>make demo-cronjob
 # patches schedule to */2 * * * * (was weekly) and watches
-# kubectl get jobs -n andage-dev -w until one appears
+# kubectl get jobs -n our-first-cluster-dev -w until one appears
 
 make report-fetch          # pull down that scheduled run's PDF
 make demo-cronjob-reset    # restores the weekly schedule</code></pre>
@@ -1177,9 +1177,9 @@ make demo-cronjob-reset    # restores the weekly schedule</code></pre>
 # + report-fetch (pulls every PDF off the PVC to ./reports/)
 open reports/   # four locations reported
 
-kubectl scale deployment/api -n andage-dev --replicas=0
+kubectl scale deployment/api -n our-first-cluster-dev --replicas=0
 make report-run-now             # watch it fail cleanly, retry, fail
-kubectl scale deployment/api -n andage-dev --replicas=1</code></pre>
+kubectl scale deployment/api -n our-first-cluster-dev --replicas=1</code></pre>
         </div>
         <div class="highlight-box">
           The PDF is the point of the CronJob, not an afterthought — it's rendered by a separate <code class="inline-code">report</code> image that calls the <code class="inline-code">api</code> Service just like any other client. Scale <code class="inline-code">api</code> to zero and the Job fails cleanly, retries per <code class="inline-code">backoffLimit</code>, and never corrupts the PVC — <code class="inline-code">concurrencyPolicy: Forbid</code> is what keeps that PVC to one writer at a time.
@@ -1236,7 +1236,7 @@ make demo-configmap-reset   # restores defaults</code></pre>
       <div class="slide-content">
         <div class="code-block">
           <pre><code>make demo-cache-outage
-# kubectl scale deployment/redis -n andage-dev --replicas=0
+# kubectl scale deployment/redis -n our-first-cluster-dev --replicas=0
 # curl .../weather/london -> still 200 OK, "cache": "unavailable"
 
 make demo-cache-outage-reset   # scales redis back to 1</code></pre>

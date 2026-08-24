@@ -1,8 +1,8 @@
-CLUSTER_NAME ?= andage
+CLUSTER_NAME ?= our-first-cluster
 MINIKUBE_MEMORY ?= 4096
 MINIKUBE_CPUS ?= 4
 APP_NAME ?= app
-NAMESPACE ?= andage-dev
+NAMESPACE ?= our-first-cluster-dev
 HELM_CHART_PATH = _k8s/charts/$(APP_NAME)
 
 GREEN := \033[0;32m
@@ -47,12 +47,12 @@ stop: ### Stop minikube cluster
 	$(INFO) "Stopping minikube cluster..."
 	minikube stop --profile=$(CLUSTER_NAME)
 
-status: ### [Step 1] Check cluster status
-	$(INFO) "Checking cluster status..."
-	minikube status --profile=$(CLUSTER_NAME)
-	kubectl cluster-info
-	kubectl get nodes
-	kubectl get pods -A -n ${NAMESPACE}
+delete: ### Delete minikube cluster
+	$(INFO) "Delete minikube cluster..."
+	minikube delete --profile=$(CLUSTER_NAME)
+
+status: ### [Step 1] Watch cluster status, refreshing every 2s (Ctrl+C to stop)
+	@CLUSTER_NAME=$(CLUSTER_NAME) NAMESPACE=$(NAMESPACE) watch -n 2 -c ./scripts/status.sh
 
 API_DIR := ../../applications/api
 API_IMAGE := api:latest
@@ -122,9 +122,9 @@ api-deploy: api-image-load redis-deploy ### [Step 1] Apply the api ConfigMap, De
 cronjob-deploy: report-image-load ### [Step 1] Apply the report PVC/ConfigMap and the weather-report CronJob
 	$(INFO) "Applying report manifests..."
 	kubectl apply -n $(NAMESPACE) -f $(MANIFESTS_DIR)/report-pvc.yaml -f $(MANIFESTS_DIR)/report-configmap.yaml -f $(MANIFESTS_DIR)/cronjob.yaml
-	@# One-time migration: the CronJob used to be named andage-dev (same string as
+	@# One-time migration: the CronJob used to be named our-first-cluster-dev (same string as
 	@# $(NAMESPACE), confusingly) - clean up the old object so it doesn't linger.
-	@kubectl delete cronjob andage-dev -n $(NAMESPACE) --ignore-not-found
+	@kubectl delete cronjob our-first-cluster-dev -n $(NAMESPACE) --ignore-not-found
 	$(WARN) "CronJobs have no 'rollout restart' - a freshly-loaded report:latest is picked up automatically by the *next* Job via imagePullPolicy: IfNotPresent. Run 'make report-run-now' to see a change immediately."
 
 report-run-now: ### [Step 6b] Fire the weather-report Job immediately without waiting for the schedule
@@ -193,6 +193,7 @@ demo-rolling-update: api-image-load ### [Step 3] Edit applications/api/main.py f
 	kubectl rollout restart -n $(NAMESPACE) deployment/api
 	kubectl rollout status -n $(NAMESPACE) deployment/api --timeout=120s
 	kubectl get pods -n $(NAMESPACE) -l app=api
+	$(WARN) "The old pod just terminated — if api-port-forward was running, it's dropped. Ctrl+C and re-run 'make api-port-forward' before the next demo that needs it."
 
 demo-break-probe: ### [Step 4] Break the api readiness probe on purpose and watch the rollout stall safely
 	$(WARN) "Patching readinessProbe to a path that doesn't exist (/readyy)..."
@@ -210,10 +211,11 @@ demo-fix-probe: ### [Step 4] Revert the readiness probe and let the rollout comp
 	kubectl patch deployment api -n $(NAMESPACE) --type=json \
 		-p='[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/path","value":"/ready"}]'
 	kubectl rollout status -n $(NAMESPACE) deployment/api --timeout=60s
+	$(WARN) "The stalled rollout just completed and the old pod terminated — if api-port-forward was running, it's dropped. Ctrl+C and re-run 'make api-port-forward' before the next demo that needs it."
 
 demo-ingress: ### [Step 5] Port-forward to ingress-nginx and route through the api Ingress rule (keep running in a separate terminal)
 	$(INFO) "Forwarding localhost:8888 -> ingress-nginx-controller:80 (Ctrl+C to stop)..."
-	$(WARN) "In another terminal: curl -H 'Host: api.andage.local' http://localhost:8888/health"
+	$(WARN) "In another terminal: curl -H 'Host: api.our-first-cluster.local' http://localhost:8888/health"
 	kubectl port-forward -n ingress-nginx svc/ingress-nginx-controller 8888:80
 
 demo-cronjob: ### [Step 6a] Temporarily fire the CronJob every 2 minutes and watch it run on its own
@@ -241,12 +243,14 @@ demo-configmap-apply: ### [Step 7] Restart the Deployment so it picks up the cur
 	kubectl rollout restart -n $(NAMESPACE) deployment/api
 	kubectl rollout status -n $(NAMESPACE) deployment/api --timeout=120s
 	@echo "  curl http://localhost:$(API_LOCAL_PORT)/   (now shows the new value)"
+	$(WARN) "The old pod just terminated — if api-port-forward was running, it's dropped. Ctrl+C and re-run 'make api-port-forward' before Step 8's cache demos."
 
 demo-configmap-reset: ### [Step 7] Restore the ConfigMap's default values and roll them out
 	kubectl apply -n $(NAMESPACE) -f $(MANIFESTS_DIR)/api-configmap.yaml
 	kubectl rollout restart -n $(NAMESPACE) deployment/api
 	kubectl rollout status -n $(NAMESPACE) deployment/api --timeout=120s
 	$(INFO) "ConfigMap and pods restored to defaults"
+	$(WARN) "The old pod just terminated — if api-port-forward was running, it's dropped. Ctrl+C and re-run 'make api-port-forward' before Step 8's cache demos."
 
 demo-cache: ### [Step 8] Call the same location twice and watch the second response come from Redis
 	$(WARN) "Needs 'make api-port-forward' running in another terminal"

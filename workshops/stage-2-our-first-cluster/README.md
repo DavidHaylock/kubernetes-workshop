@@ -87,6 +87,7 @@ Toolchain is asdf-pinned at the repo root (`.tool-versions`). You need at minimu
 | minikube | 1.35.0 | the local cluster |
 | kubectl | 1.32.0 | talking to it |
 | jq | 1.7.1 | demo output is easier to read with it; not required |
+| watch | — | `make status` uses it to auto-refresh; not asdf-pinned, `brew install watch` |
 
 If you use asdf: `asdf install` from the repo root picks up everything pinned. If not,
 install Docker Desktop, minikube, and kubectl however you normally would, matching those
@@ -113,6 +114,12 @@ curl http://localhost:8000/weather/london
 make report-demo        # fires the report Job now, waits, pulls the PDFs to ./reports/
 open reports/
 ```
+
+> **Heads up:** `api-port-forward` pins to whichever pod is running the moment it
+> starts — it doesn't follow the Service across a rollout. Any demo that terminates
+> the old pod (Step 3, `demo-fix-probe` in Step 4, and Step 7's `demo-configmap-apply`/
+> `-reset`) drops it with `error: lost connection to pod` in that terminal. Ctrl+C and
+> re-run `make api-port-forward` before Step 8's cache demos, which need it running.
 
 `make status` any time to see cluster/pod health. `make stop` to shut the cluster down
 without destroying it (state persists); there's no `destroy`/`delete` target on purpose —
@@ -166,7 +173,7 @@ itself) so the two stay easy to cross-reference.
 | `make report-build` | — | `docker build` the report image only |
 | `make report-image-load` | — | Build + load into the minikube node (same tarball workaround as `api-image-load`) |
 | `make cronjob-deploy` | 1 | Build/load the report image, apply the report PVC/ConfigMap and the CronJob |
-| `make api-port-forward` | 1 | `localhost:8000` → `svc/api` (own terminal) |
+| `make api-port-forward` | 1 | `localhost:8000` → `svc/api` (own terminal — pinned to one pod, drops on any rollout; re-run after Steps 3/4/7) |
 | `make api-push` | — | Tag + push to the configured registry mirror — not exercised in this workshop's local flow, present for a future non-local path |
 
 **Reports** — the CronJob's payload, retrievable on demand:
@@ -270,7 +277,55 @@ container's own uid.
   restart on a CronJob — a rebuilt `report:latest` is picked up automatically by the
   *next* Job pod via `imagePullPolicy: IfNotPresent`. Run `make report-image-load` then
   `make report-run-now` to see a change immediately instead of waiting for the schedule.
+- **`api-port-forward` drops silently after a rollout.** `kubectl port-forward svc/api`
+  resolves to one specific pod when it starts and doesn't follow the Service — once
+  that pod terminates (Step 3, `demo-fix-probe`, `demo-configmap-apply`/`-reset`), the
+  forward dies with `error: lost connection to pod` in its own terminal. Easy to miss
+  if you're not watching that window; the symptom elsewhere is a curl that hangs or
+  returns nothing. Ctrl+C and re-run `make api-port-forward`.
 - **PDFs survive `ttlSecondsAfterFinished`** because they live on the PVC, not in the
   pod — that's the point. The flip side: they accumulate across runs.
   `REPORT_RETENTION_COUNT` (default 10) prunes to the newest N on every run, and
   `make report-purge` clears the volume entirely for a clean re-demo.
+
+## Bonus exercise: write your own Deployment (optional)
+
+Everything above hands you working manifests. This one doesn't — the point of this
+stage is operating a cluster, not authoring YAML, but writing one from scratch once is
+worth doing so the provided manifests stop looking like magic. Not part of the
+suggested workshop order; do it whenever, on your own.
+
+**Task:** write `manifests/whoami-deployment.yaml` from scratch — no starting template
+— that satisfies:
+
+- A `Deployment` named `whoami` with 2 replicas
+- Container image `traefik/whoami:v1.10`, listening on container port `80`
+- Pod labels include `app: whoami` (matches the label convention `api`/`redis` use, so
+  `kubectl get pods -l app=whoami` works)
+- Liveness and readiness probes against `/` on port `80`
+- CPU/memory `requests` and `limits` (pick sane small values — this is a single static
+  binary, it needs almost nothing)
+- The same hardening pattern as every other workload in this stage — see
+  [Hardening baked into the manifests](#hardening-baked-into-the-manifests) above:
+  run as non-root, `readOnlyRootFilesystem: true`, `allowPrivilegeEscalation: false`,
+  `capabilities.drop: [ALL]`, `automountServiceAccountToken: false`
+
+**Apply and verify it yourself** — this isn't wired into the Makefile on purpose:
+
+```bash
+kubectl apply -n $(NAMESPACE) -f manifests/whoami-deployment.yaml
+kubectl get pods -n $(NAMESPACE) -l app=whoami -w   # Ctrl+C once both are Running/Ready
+
+kubectl port-forward -n $(NAMESPACE) deploy/whoami 8080:80   # separate terminal
+curl localhost:8080   # whoami echoes back its hostname, IP, and your request headers
+```
+
+If a pod won't go Ready, that's the exercise working as intended — use the same
+diagnosis skills from the probe-breaking demo (`kubectl describe pod`, `kubectl logs`)
+rather than loosening the manifest until it passes.
+
+**Clean up when you're done** (nothing else in this stage depends on it):
+
+```bash
+kubectl delete -n $(NAMESPACE) -f manifests/whoami-deployment.yaml
+```
